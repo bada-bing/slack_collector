@@ -1,0 +1,5 @@
+# Everything the tool collects. Code and docs are versioned; data is not — it is
+# a workspace's people and its captures, and it goes stale rather than wrong.
+data/
+node_modules/
+baseline/
