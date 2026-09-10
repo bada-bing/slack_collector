@@ -1,0 +1,87 @@
+// Fetch every workspace member's id, display name and picture, from Slack's
+// People directory in the browser — the only place an avatar URL exists.
+//
+//   bun run fetch-avatars        # -> data/avatars.json
+//
+//   "U0EXAMPLE": { "display": "alice",
+//                  "avatar": "https://ca.slack-edge.com/T0TEAM-U0EXAMPLE-5b0…-192",
+//                  "seen": "2026-09-08" }
+//
+// It reads the page through src/page/directory.js, walks each page of the
+// pagination, and puts back the page it started on. Nothing here passes through
+// a model. How the directory behaves — and the two URL shapes that are easy to
+// reject by accident — is in the README.
+
+import { attach, type Page } from "./cdp.ts";
+import { AVATARS } from "./paths.ts";
+
+type Entry = { display: string | null; avatar: string | null; seen: string };
+
+const script = await Bun.file(new URL("./page/directory.js", import.meta.url)).text();
+const call = (fn: string) => `JSON.stringify(window.__directory.${fn})`;
+
+/** Walk a page to the bottom until every card has drawn, and leave it there:
+ *  the caller reads before scrolling back. Progress buys more rounds, so a page
+ *  that stops drawing gives up rather than hanging. */
+async function draw(page: Page): Promise<boolean> {
+  let lastDrawn = -1;
+  let patience = 12;
+  for (let round = 0; round < 60; round++) {
+    const state = (await page.evaluate(call("draw()"))) as { done: boolean; drawn: number };
+    if (state.done) return true;
+    patience = state.drawn > lastDrawn ? 12 : patience - 1;
+    lastDrawn = state.drawn;
+    if (patience <= 0) return false;
+    await new Promise((r) => setTimeout(r, 350));
+  }
+  return false;
+}
+
+const page = await attach((url) => url.includes("app.slack.com/client/") && !url.includes("activity"));
+await page.evaluate(script);
+
+type View = { people: { id: string | null; avatar: string | null; display: string | null }[]; page: string | null };
+
+let probe = (await page.evaluate(call("read()"))) as View;
+for (let wait = 0; !probe.people.length && wait < 6; wait++) {
+  await new Promise((r) => setTimeout(r, 500));
+  probe = (await page.evaluate(call("read()"))) as View;
+}
+if (!probe.people.length) {
+  page.close();
+  throw new Error("no member cards in that tab — open Slack's People directory in it");
+}
+
+const seen = new Date().toISOString().slice(0, 10);
+const people = new Map<string, Entry>();
+const unidentified: string[] = [];
+const undrawn: number[] = [];
+
+let pages = 0;
+for (; pages < 40; pages++) {
+  if (!(await draw(page))) undrawn.push(pages + 1);
+  const view = (await page.evaluate(call("read()"))) as View;
+  for (const p of view.people) {
+    if (p.id) people.set(p.id, { display: p.display, avatar: p.avatar, seen });
+    else unidentified.push(p.display ?? "?");
+  }
+  await page.evaluate(call("top()"));
+  const turn = (await page.evaluate(call("next()"))) as { turned: boolean };
+  if (!turn.turned) break;
+  await new Promise((r) => setTimeout(r, 600));
+}
+
+await page.evaluate(call(`goTo(${Number(probe.page ?? 1)})`));
+page.close();
+
+const rows = [...people].sort(([a], [b]) => (a < b ? -1 : 1));
+await Bun.write(AVATARS, JSON.stringify(Object.fromEntries(rows), null, 2) + "\n");
+
+const initials = rows.map(([, e]) => (e.display ?? "?")[0]!.toUpperCase()).sort();
+console.log(`${rows.length} people over ${pages + 1} pages -> ${AVATARS}`);
+console.log(`  initials ${initials[0]} … ${initials.at(-1)} — with an A to Z sort, that is the coverage check`);
+if (unidentified.length) {
+  console.log(`  ${unidentified.length} cards yielded no id, so those people can only come from a`);
+  console.log(`  profile read: ${unidentified.slice(0, 5).join(", ")}`);
+}
+if (undrawn.length) console.log(`  page ${undrawn.join(", ")} never drew fully — treat the count as a floor`);
