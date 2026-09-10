@@ -1,7 +1,9 @@
 // The only file that knows about WebSockets and ports. Everything else asks it
 // to evaluate something in a page.
 
-import { CDP } from "./paths.ts";
+/** Where the collector's browser listens. In .env, since it is per machine. */
+const cdp = Bun.env.SLACK_CDP;
+if (!cdp) throw new Error("SLACK_CDP is not set — see .env in the README");
 
 export type Page = { evaluate: (expression: string) => Promise<unknown>; close: () => void };
 
@@ -9,10 +11,10 @@ export type Page = { evaluate: (expression: string) => Promise<unknown>; close: 
  *  against the URL, so the caller says which page it means rather than trusting
  *  tab order — two clients disagree about order, and it has bitten before. */
 export async function attach(match: (url: string) => boolean): Promise<Page> {
-  const browser = await (await fetch(`${CDP}/json/version`)).json();
-  const tabs = await (await fetch(`${CDP}/json`)).json();
+  const browser = await (await fetch(`${cdp}/json/version`)).json();
+  const tabs = await (await fetch(`${cdp}/json`)).json();
   const tab = tabs.find((t: any) => t.type === "page" && match(t.url));
-  if (!tab) throw new Error(`no matching tab on ${CDP} — is the page open?`);
+  if (!tab) throw new Error(`no matching tab on ${cdp} — is the page open?`);
 
   const bus = new WebSocket(browser.webSocketDebuggerUrl);
   await new Promise((ok) => (bus.onopen = ok));

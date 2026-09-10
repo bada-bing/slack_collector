@@ -10,7 +10,8 @@ export const PROFILES_LOG = `${DATA}/profiles.jsonl`;
 /** The log folded down: one row per user, latest wins. */
 export const PROFILES = `${DATA}/profiles.json`;
 export const USERS = `${DATA}/users.json`;
+/** Mail domains discovered so far. Accumulated, not configured: nothing
+ *  enumerates a workspace's domains, so the list is only as complete as the
+ *  addresses that have been seen. */
+export const DOMAINS = `${DATA}/domains.json`;
 
-/** The collector's own Chrome. 9223 because the daily browser squats 9222 and
- *  listens there without serving. */
-export const CDP = "http://127.0.0.1:9223";

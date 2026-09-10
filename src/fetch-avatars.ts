@@ -13,6 +13,7 @@
 // reject by accident — is in the README.
 
 import { attach, type Page } from "./cdp.ts";
+
 import { AVATARS } from "./paths.ts";
 
 type Entry = { display: string | null; avatar: string | null; seen: string };
@@ -37,7 +38,11 @@ async function draw(page: Page): Promise<boolean> {
   return false;
 }
 
-const page = await attach((url) => url.includes("app.slack.com/client/") && !url.includes("activity"));
+/** Which workspace to read. In .env, since it names the Slack being read. */
+const workspace = Bun.env.SLACK_WORKSPACE;
+if (!workspace) throw new Error("SLACK_WORKSPACE is not set — see .env in the README");
+
+const page = await attach((url) => url.startsWith(workspace) && !url.includes("activity"));
 await page.evaluate(script);
 
 type View = { people: { id: string | null; avatar: string | null; display: string | null }[]; page: string | null };

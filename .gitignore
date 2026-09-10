@@ -2,4 +2,7 @@
 # a workspace's people and its captures, and it goes stale rather than wrong.
 data/
 node_modules/
+
+# Names the workspace and the local browser.
+.env
 baseline/
