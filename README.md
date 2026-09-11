@@ -10,9 +10,43 @@ Seeding the user index — the roster of who is who in the workspace.
 
 ```sh
 bun run fetch-avatars     # the People directory in the browser -> data/avatars.json
-… | bun run add-profiles  # one raw user-search answer -> data/profiles.{jsonl,json}
+… | bun run add-attributes  # one raw user-search answer -> data/attributes.{jsonl,json}
 bun run build-users         # both -> data/users.json, and a report
 ```
+
+## Looking up who is left
+
+Seeding repeats, because the two halves rarely line up on the first pass.
+`build-users` holds no state: it reads both files fresh, rewrites `users.json`,
+and reports where they stand. A field is absent until its half has run for that
+person, and null once Slack has answered with nothing.
+
+```
+bun run build-users
+  → 4 never looked up
+
+search a surname     → an address on a domain not yet in data/domains.json,
+                       so add it and query the domain, which sweeps up
+                       everyone else sharing it
+read a profile by id → for anyone the search index does not hold at all
+
+bun run build-users
+  → 0 never looked up          ← stop
+```
+
+What changes between runs is `attributes.json`: every answer piped through
+`add-attributes` appends to the log and re-derives it. The join only reports.
+
+**It always terminates.** A profile read needs only an id, which every avatars
+entry has, and a person Slack gives no email for is still recorded, with
+`email: null` — so they leave the list whatever Slack knows.
+
+**Everything is safe to repeat.** Absorb an answer twice and the fold supersedes
+it; join twice and the file is identical.
+
+The other gap in that report behaves differently: *no avatar looked for* only
+shrinks when an avatar source runs, and the only one is the People directory,
+which does not list apps.
 
 ## Running it
 
