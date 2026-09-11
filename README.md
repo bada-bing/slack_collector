@@ -14,6 +14,13 @@ bun run fetch-avatars     # the People directory in the browser -> data/avatars.
 bun run build-users         # both -> data/users.json, and a report
 ```
 
+Reading today off the Activity feed.
+
+```sh
+bun run fetch-activity                      # -> data/activity/<run>-rows.json, and the markup
+bun run fetch-activity --from <html rows>   # read that markup again, with no Slack
+```
+
 ## Looking up who is left
 
 Seeding repeats, because the two halves rarely line up on the first pass.
@@ -92,6 +99,10 @@ the index a third built.
   extracting, keying and merging belong to code, where they are deterministic
   and re-runnable. Restructuring in a context is how a message once lost two
   code blocks and got saved as evidence.
+- **Every entity has a shape.** `src/domain/` holds one file per entity — a
+  person, a notification — and each step checks what it reads against one.
+  Prose from Slack, a page's DOM and a file on disk are all somebody else's
+  output, which a TypeScript type checks not at all.
 - **Nothing is guessed.** An unknown shape is reported, never inferred into
   something plausible.
 - **Data is not versioned.** `data/` holds a workspace's people and the tool's
@@ -119,6 +130,38 @@ understood:
 With an A to Z sort, the span of first initials is the coverage check: `A … Y`
 means the whole workspace, and anything short of that means the sweep stopped
 early.
+
+## How the Activity feed dates a row
+
+Each row carries a key in `aria-owns` — `<type>-<conversation>[-<ts>[-<thread
+ts>]]` — and the type is Slack's own reason for the row being there. What the ts
+means, though, changes with the type, and none of them dates the row:
+
+- a **mention**'s ts is the message that mentioned you
+- a **thread** row's is the thread's *root*, so the reply that put the row in the
+  feed is named nowhere: a row rendered at 17:05 today sat on a key from five
+  days before
+- a **reminder**'s is the message reminded about, which can be weeks old
+- a **DM**, a **channel post** and an **app bundle** carry no ts at all, since
+  their key names a conversation rather than a message
+
+What does date a row is the feed's own rendering of it, and today's rows are the
+ones rendered as a time of day: a clock time, or something relative like
+"54 mins" for the last hour or so. Every other day reads "Yesterday", a weekday
+or a date. That asymmetry is what makes the reading cheap: the feed runs newest
+first, so it stops at the first row not stamped with a time, and which day that
+row belongs to never has to be worked out. Yesterday is not where the older rows
+begin — an untouched notification can sit there for weeks.
+
+A run reports the stamp that ended the day, because a form of stamp nothing
+knows about would otherwise cut the day short in silence: the relative ones did
+exactly that, and a reading of no rows looks like a quiet day rather than a bug.
+
+Thirty rows render without scrolling, which today reached back four weeks.
+
+The sender's picture is the one in the row's avatar slot; every other image in a
+row belongs to somebody else, an emoji or a mention inside the text. A reminder
+has no sender — its slot draws a clock, and its label is the word "Reminder".
 
 ## Parsing Slack's answers
 

@@ -10,6 +10,9 @@ export const ATTRIBUTES_LOG = `${DATA}/attributes.jsonl`;
 /** The log folded down: one row per person, latest wins. */
 export const ATTRIBUTES = `${DATA}/attributes.json`;
 export const USERS = `${DATA}/users.json`;
+/** One run of the Activity feed: the rows it read, beside the markup they were
+ *  read from. Named by the moment of the run, since a day has several. */
+export const ACTIVITY = `${DATA}/activity`;
 /** People the People directory does not list — apps, Slackbot — in the same
  *  shape as users.json, since nothing joins them: each is added whole. */
 export const UNLISTED = `${DATA}/unlisted.json`;

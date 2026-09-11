@@ -4,9 +4,10 @@
   "type": "module",
   "version": "0.0.0",
   "scripts": {
-    "fetch-avatars": "bun src/fetch-avatars.ts",
     "add-attributes": "bun src/add-attributes.ts",
     "build-users": "bun src/build-users.ts",
+    "fetch-activity": "bun src/fetch-activity.ts",
+    "fetch-avatars": "bun src/fetch-avatars.ts",
     "typecheck": "tsc --noEmit",
     "update-avatar": "bun src/update-avatar.ts"
   },
