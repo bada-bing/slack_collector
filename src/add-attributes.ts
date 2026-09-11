@@ -30,7 +30,8 @@
 
 import { z } from "zod";
 import { ATTRIBUTES, ATTRIBUTES_LOG, SEARCH_RAW } from "./paths.ts";
-import { AttributesById, check, Parsed } from "./shapes.ts";
+import { check } from "./check.ts";
+import { AttributesById, Parsed } from "./domain/user.ts";
 
 /** A numbered row. Anchored on the id and the address rather than the
  *  separator, because a name and a title can both contain " - ". */

@@ -14,7 +14,8 @@
 
 import { attach, type Page } from "./cdp.ts";
 import { AVATARS } from "./paths.ts";
-import { type Avatar, Avatars, check } from "./shapes.ts";
+import { check } from "./check.ts";
+import { type Avatar, Avatars } from "./domain/user.ts";
 
 const script = await Bun.file(new URL("./page/directory.js", import.meta.url)).text();
 const call = (fn: string) => `JSON.stringify(window.__directory.${fn})`;

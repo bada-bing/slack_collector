@@ -1,13 +1,11 @@
-// What each file in the index holds, as schemas rather than as trust. Every
-// step validates at its boundary: prose from Slack, the DOM, and files on disk
-// are all somebody else's output, and a TypeScript type checks none of them.
+// A person in the workspace, in each of the shapes the index keeps them in.
 //
 // Absent and null mean different things throughout. A field that is missing has
 // never been looked for; null says it was and Slack has none.
 
 import { z } from "zod";
 
-const id = z.string().regex(/^[UBW][A-Z0-9]{5,}$/, "not a Slack user id");
+export const id = z.string().regex(/^[UBW][A-Z0-9]{5,}$/, "not a Slack user id");
 
 /** A name or title that reads as `Label: value` means a parser slipped a line,
  *  which is how an email once became somebody's job title. */
@@ -60,14 +58,3 @@ export type Avatar = z.infer<typeof Avatar>;
 export type Attributes = z.infer<typeof Attributes>;
 export type Parsed = z.infer<typeof Parsed>;
 export type User = z.infer<typeof User>;
-
-/** Check something at a boundary, or stop with what is wrong and where. */
-export function check<T>(schema: z.ZodType<T>, value: unknown, what: string): T {
-  const result = schema.safeParse(value);
-  if (result.success) return result.data;
-  console.error(`${what} is not what it should be:`);
-  for (const issue of result.error.issues.slice(0, 10)) {
-    console.error(`  ${issue.path.join(".") || "(root)"}: ${issue.message}`);
-  }
-  process.exit(1);
-}

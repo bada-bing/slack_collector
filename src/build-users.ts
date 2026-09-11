@@ -11,7 +11,8 @@
 // attributes, which is the list to chase with a name search or a profile read.
 
 import { AVATARS, ATTRIBUTES, USERS } from "./paths.ts";
-import { AttributesById, Avatars, check, Users } from "./shapes.ts";
+import { check } from "./check.ts";
+import { AttributesById, Avatars, Users } from "./domain/user.ts";
 
 /** Each input is another step's output, so say which step has not run rather
  *  than dying on a file open — and check the file rather than trusting it. */

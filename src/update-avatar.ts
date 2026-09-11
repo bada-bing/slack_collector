@@ -14,7 +14,8 @@
 
 import { attach } from "./cdp.ts";
 import { AVATARS, UNLISTED } from "./paths.ts";
-import { Avatars, check, Users } from "./shapes.ts";
+import { check } from "./check.ts";
+import { Avatars, Users } from "./domain/user.ts";
 
 const id = process.argv[2];
 const url = process.argv[3]?.startsWith("--") ? undefined : process.argv[3];
