@@ -37,10 +37,10 @@ async function draw(page: Page): Promise<boolean> {
 }
 
 /** Which workspace to read. In .env, since it names the Slack being read. */
-const workspace = Bun.env.SLACK_WORKSPACE;
-if (!workspace) throw new Error("SLACK_WORKSPACE is not set — see .env in the README");
+const team = Bun.env.SLACK_TEAM;
+if (!team) throw new Error("SLACK_TEAM is not set — see .env in the README");
 
-const page = await attach((url) => url.startsWith(workspace) && !url.includes("activity"));
+const page = await attach((url) => url.includes(`/client/${team}`) && !url.includes("activity"));
 await page.evaluate(script);
 
 type View = { people: { id: string | null; avatar: string | null; display: string | null }[]; page: string | null };

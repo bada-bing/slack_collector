@@ -66,9 +66,14 @@ Before that, write `.env` — the workspace and the browser's debug address — 
 have that browser open the workspace's **People directory**, sorted A to Z:
 
 ```sh
-SLACK_WORKSPACE=https://app.slack.com/client/<TEAM>
+SLACK_TEAM=T0EXAMPLE
 SLACK_CDP=http://127.0.0.1:9223
 ```
+
+A conversation's page is `https://app.slack.com/client/<team>/<conversation id>`
+— verified for a channel and a DM, and *not* a route for a user id. Every
+Activity row's key carries that conversation id, so nothing has to look one
+up.
 
 `--model sonnet` is on the command line rather than left to the skill's
 frontmatter: `effort` from the frontmatter does apply in a `-p` run, but `model`

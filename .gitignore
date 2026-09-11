@@ -5,4 +5,7 @@ node_modules/
 
 # Names the workspace and the local browser.
 .env
+
+# A working list, not a document.
+TODO.md
 baseline/

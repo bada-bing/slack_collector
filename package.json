@@ -7,7 +7,8 @@
     "fetch-avatars": "bun src/fetch-avatars.ts",
     "add-attributes": "bun src/add-attributes.ts",
     "build-users": "bun src/build-users.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "update-avatar": "bun src/update-avatar.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.4.1",

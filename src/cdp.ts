@@ -7,6 +7,17 @@ if (!cdp) throw new Error("SLACK_CDP is not set — see .env in the README");
 
 export type Page = { evaluate: (expression: string) => Promise<unknown>; close: () => void };
 
+/** Open a page of our own and attach to it, closing it on `close()`. For
+ *  looking at something without disturbing the tab in front of you — though
+ *  Slack's client reuses one tab, so a Slack URL will move it. */
+attach.open = async function (url: string): Promise<Page> {
+  const before = await (await fetch(`${cdp}/json`)).json();
+  const opened = await (await fetch(`${cdp}/json/new?${encodeURIComponent(url)}`, { method: "PUT" })).json();
+  const page = await attach((u) => u === opened.url || u.startsWith(url));
+  const close = page.close;
+  return { ...page, close: () => { close(); void fetch(`${cdp}/json/close/${opened.id}`); } };
+};
+
 /** Attach to a tab whose URL matches, and evaluate in it. `match` is checked
  *  against the URL, so the caller says which page it means rather than trusting
  *  tab order — two clients disagree about order, and it has bitten before. */

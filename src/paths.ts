@@ -10,6 +10,9 @@ export const ATTRIBUTES_LOG = `${DATA}/attributes.jsonl`;
 /** The log folded down: one row per person, latest wins. */
 export const ATTRIBUTES = `${DATA}/attributes.json`;
 export const USERS = `${DATA}/users.json`;
+/** People the People directory does not list — apps, Slackbot — in the same
+ *  shape as users.json, since nothing joins them: each is added whole. */
+export const UNLISTED = `${DATA}/unlisted.json`;
 /** Mail domains discovered so far. Accumulated, not configured: nothing
  *  enumerates a workspace's domains, so the list is only as complete as the
  *  addresses that have been seen. */

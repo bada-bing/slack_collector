@@ -13,7 +13,7 @@ waits on this.
 
 ## Before anything
 
-`.env` names the workspace (`SLACK_WORKSPACE`) and the browser's debug address (`SLACK_CDP`). That
+`.env` names the workspace (`SLACK_TEAM`) and the browser's debug address (`SLACK_CDP`). That
 browser must be up with the workspace's **People directory** open, sorted **A to
 Z**. Check it with `curl -s $SLACK_CDP/json/version`, never with `pgrep`.
 The sort is not decoration — it is what makes coverage checkable at the end.
