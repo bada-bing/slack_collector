@@ -13,10 +13,8 @@
 // reject by accident — is in the README.
 
 import { attach, type Page } from "./cdp.ts";
-
 import { AVATARS } from "./paths.ts";
-
-type Entry = { display: string | null; avatar: string | null; seen: string };
+import { type Avatar, Avatars, check } from "./shapes.ts";
 
 const script = await Bun.file(new URL("./page/directory.js", import.meta.url)).text();
 const call = (fn: string) => `JSON.stringify(window.__directory.${fn})`;
@@ -58,7 +56,7 @@ if (!probe.people.length) {
 }
 
 const seen = new Date().toISOString().slice(0, 10);
-const people = new Map<string, Entry>();
+const people = new Map<string, Avatar>();
 const unidentified: string[] = [];
 const undrawn: number[] = [];
 
@@ -67,7 +65,9 @@ for (; pages < 40; pages++) {
   if (!(await draw(page))) undrawn.push(pages + 1);
   const view = (await page.evaluate(call("read()"))) as View;
   for (const p of view.people) {
-    if (p.id) people.set(p.id, { display: p.display, avatar: p.avatar, seen });
+    // The id is parsed out of the avatar URL, so neither arrives without the
+    // other — and the schema wants that stated rather than assumed.
+    if (p.id && p.avatar) people.set(p.id, { display: p.display, avatar: p.avatar, seen });
     else unidentified.push(p.display ?? "?");
   }
   await page.evaluate(call("top()"));
@@ -80,7 +80,8 @@ await page.evaluate(call(`goTo(${Number(probe.page ?? 1)})`));
 page.close();
 
 const rows = [...people].sort(([a], [b]) => (a < b ? -1 : 1));
-await Bun.write(AVATARS, JSON.stringify(Object.fromEntries(rows), null, 2) + "\n");
+const drawn = check(Avatars, Object.fromEntries(rows), "what the directory gave");
+await Bun.write(AVATARS, JSON.stringify(drawn, null, 2) + "\n");
 
 const initials = rows.map(([, e]) => (e.display ?? "?")[0]!.toUpperCase()).sort();
 console.log(`${rows.length} people over ${pages + 1} pages -> ${AVATARS}`);

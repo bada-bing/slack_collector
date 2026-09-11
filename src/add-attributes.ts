@@ -30,25 +30,7 @@
 
 import { z } from "zod";
 import { ATTRIBUTES, ATTRIBUTES_LOG, SEARCH_RAW } from "./paths.ts";
-
-/** What one person's attributes must look like. A title or a name that reads as
- *  `Label: value` means the parser slipped a line, which is how an email once
- *  became somebody's job title. */
-const notALabel = (field: string) =>
-  z.string().refine((v) => !/^[A-Z][A-Za-z ]{2,20}:\s/.test(v), {
-    message: `${field} looks like another field's label`,
-  });
-
-const Attributes = z.object({
-  id: z.string().regex(/^[UBW][A-Z0-9]{5,}$/, "not a Slack user id"),
-  display: notALabel("display").min(1),
-  /** Null where Slack gives none — a bot, or a profile that hides it. Recording
-   *  the person without one is what takes them off the list still to look up:
-   *  they have been looked up, and there is nothing to find. */
-  email: z.string().regex(/^\S+@\S+\.\S+$/, "not an address").nullable(),
-  title: notALabel("title").nullable(),
-});
-type Attributes = z.infer<typeof Attributes>;
+import { AttributesById, check, Parsed } from "./shapes.ts";
 
 /** A numbered row. Anchored on the id and the address rather than the
  *  separator, because a name and a title can both contain " - ". */
@@ -103,15 +85,7 @@ if (!raw.length) {
   process.exit(1);
 }
 
-const checked = z.array(Attributes).safeParse(raw);
-if (!checked.success) {
-  console.error("parsed, but not a person:");
-  for (const issue of checked.error.issues) {
-    console.error(`  ${issue.path.join(".")}: ${issue.message}`);
-  }
-  process.exit(1);
-}
-
+const people = check(z.array(Parsed), raw, "that answer");
 const stamp = new Date().toISOString();
 const append = async (path: string, text: string) => {
   const file = Bun.file(path);
@@ -119,20 +93,20 @@ const append = async (path: string, text: string) => {
 };
 
 await append(SEARCH_RAW, `\n=== absorbed ${stamp} ===\n${incoming}`);
-await append(ATTRIBUTES_LOG, checked.data.map((p) => JSON.stringify({ ...p, at: stamp })).join("\n") + "\n");
+await append(ATTRIBUTES_LOG, people.map((p) => JSON.stringify({ ...p, at: stamp })).join("\n") + "\n");
 
 // The log is the record; this table is derived from all of it, so absorbing the
 // same answer twice changes nothing and a later row corrects an earlier one.
 const log = (await Bun.file(ATTRIBUTES_LOG).text()).split("\n").filter(Boolean).map((l) => JSON.parse(l));
-const folded: Record<string, Omit<Attributes, "id"> & { at: string }> = {};
+const folded: Record<string, unknown> = {};
 let superseded = 0;
 for (const { id, ...rest } of log) {
   if (folded[id]) superseded++;
   folded[id] = rest;
 }
-await Bun.write(ATTRIBUTES, JSON.stringify(folded, null, 2) + "\n");
+await Bun.write(ATTRIBUTES, JSON.stringify(check(AttributesById, folded, "the folded table"), null, 2) + "\n");
 
-console.log(`${checked.data.length} in this answer`);
+console.log(`${people.length} in this answer`);
 console.log(`log ${log.length} rows -> ${Object.keys(folded).length} people (${superseded} superseded) -> ${ATTRIBUTES}`);
 const cursor = /use cursor\s+`?(?<c>[A-Za-z0-9+/=]+)`?/.exec(incoming)?.groups?.c;
 console.log(cursor ? `next cursor: ${cursor}` : "no further pages");

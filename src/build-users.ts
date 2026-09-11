@@ -11,25 +11,22 @@
 // attributes, which is the list to chase with a name search or a profile read.
 
 import { AVATARS, ATTRIBUTES, USERS } from "./paths.ts";
+import { AttributesById, Avatars, check, Users } from "./shapes.ts";
 
-type Entry = { display: string | null; avatar: string | null; seen: string };
-type Attributes = { display: string; email: string | null; title: string | null };
-
-/** Both inputs are somebody else's step, so say which one is missing rather
- *  than dying on a file open. */
-async function required<T>(path: string, step: string): Promise<T> {
+/** Each input is another step's output, so say which step has not run rather
+ *  than dying on a file open — and check the file rather than trusting it. */
+async function half<T>(path: string, schema: Parameters<typeof check<T>>[0], step: string): Promise<T> {
   const file = Bun.file(path);
   if (!(await file.exists())) {
     console.error(`no ${path} — ${step}`);
     process.exit(1);
   }
-  return file.json() as Promise<T>;
+  return check(schema, await file.json(), path);
 }
 
-const avatars = await required<Record<string, Entry>>(
-  AVATARS, "no avatars yet: run `bun run fetch-avatars`.");
-const attributes = await required<Record<string, Attributes>>(
-  ATTRIBUTES,
+const avatars = await half(AVATARS, Avatars, "no avatars yet: run `bun run fetch-avatars`.");
+const attributes = await half(
+  ATTRIBUTES, AttributesById,
   "no attributes yet: query each domain in data/domains.json and pipe each " +
     "answer through `bun run add-attributes`.");
 const byId = new Map(Object.entries(attributes));
@@ -50,7 +47,7 @@ const users = Object.fromEntries(ids.map((id) => {
     ...(attrs ? { email: attrs.email, title: attrs.title } : {}),
   }];
 }));
-await Bun.write(USERS, JSON.stringify(users, null, 2) + "\n");
+await Bun.write(USERS, JSON.stringify(check(Users, users, "the joined index"), null, 2) + "\n");
 
 /** Never looked up, as opposed to looked up and empty. */
 const unsearched = ids.filter((id) => !byId.has(id));
