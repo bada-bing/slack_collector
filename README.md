@@ -14,11 +14,13 @@ bun run fetch-avatars     # the People directory in the browser -> data/avatars.
 bun run build-users         # both -> data/users.json, and a report
 ```
 
-Reading today off the Activity feed.
+Reading today off the Activity feed, and joining each row to its message.
 
 ```sh
 bun run fetch-activity                      # -> data/activity/<run>-rows.json, and the markup
 bun run fetch-activity --from <html rows>   # read that markup again, with no Slack
+bun run resolve-notifications               # -> <run>-notifications.json, and the reads still wanted
+… | bun run add-messages                    # one read's result -> data/messages.{jsonl,json}
 ```
 
 ## Looking up who is left
@@ -162,6 +164,42 @@ Thirty rows render without scrolling, which today reached back four weeks.
 The sender's picture is the one in the row's avatar slot; every other image in a
 row belongs to somebody else, an emoji or a mention inside the text. A reminder
 has no sender — its slot draws a clock, and its label is the word "Reminder".
+
+## Finding the message a row is about
+
+A row says that something wants attention; the message itself is read afterwards
+with Slack's own tools, since the feed renders only a truncated preview. What a
+row needs read follows from what its key names:
+
+| the row names | read |
+|---|---|
+| a thread | that thread — a reply lives nowhere else |
+| a message and no thread | that message alone |
+| neither | the conversation, and take the message at the row's minute |
+
+A thread read returns the root and every reply, so it is a superset of reading
+any one of them: where a row wants a message that is another row's thread root,
+the thread read serves both and the second read is dropped. That comparison is
+on the message each read covers, never on the calls, which differ in tool and in
+parameters.
+
+`resolve-notifications` holds no state and calls nothing: it reads the day's
+rows and the message table fresh, writes the join, and reports each gap with the
+read that would close it. A session makes those reads, pipes each result into
+`add-messages`, and runs it again until the report is empty — the same loop as
+`build-users`. Three things it takes to get there:
+
+- **A read needs `response_format="detailed"`.** Concise prints neither
+  timestamps nor user ids, so nothing can be keyed from it.
+- **A thread reply is not in channel history.** Bracketing its timestamp in a
+  conversation read comes back empty, and a reminder about a reply names no
+  thread — so searching for the text is the only way in, and the result carries
+  the thread, which can then be read.
+- **Two messages in one conversation in one minute** are reported rather than
+  guessed between.
+- **A row stamped relatively** — "55 mins", for the last hour — names no minute
+  to match, so a row that needs one is reported rather than guessed at. The next
+  run stamps that same row with a clock time and resolves it.
 
 ## Parsing Slack's answers
 

@@ -1,0 +1,159 @@
+// Join a day's notifications to the messages they point at.
+//
+//   bun run resolve-notifications [data/activity/<run>-rows.json]
+//
+// It holds no state and calls nothing: it reads a day's rows and the message
+// table fresh, writes the join, and reports each gap beside the read that would
+// close it. A session makes those reads, pipes them into add-messages, and runs
+// this again — the same loop as build-users, and for the same reason.
+
+import { check } from "./check.ts";
+import { ResolvedNotifications, type Resolved } from "./domain/activity-notifications.ts";
+import { type Message, Messages } from "./domain/message.ts";
+import { ACTIVITY, MESSAGES } from "./paths.ts";
+
+const given = process.argv[2];
+const path =
+  given ??
+  [...new Bun.Glob("*-rows.json").scanSync(ACTIVITY)].sort().at(-1)?.replace(/^/, `${ACTIVITY}/`);
+if (!path) throw new Error(`no notifications in ${ACTIVITY} — run fetch-activity first`);
+
+const day = await Bun.file(path).json();
+const table = (await Bun.file(MESSAGES).exists())
+  ? check(Messages, await Bun.file(MESSAGES).json(), MESSAGES)
+  : {};
+const messages = Object.values(table);
+
+/** What a row needs read. A row that names a thread is read as one, whatever
+ *  else it names: a reply lives nowhere else, so a read of the conversation
+ *  around its timestamp comes back empty. A row that names a message with no
+ *  thread is read on its own, which is a mention, a reaction or a reminder on
+ *  a top-level message. A row that names neither — a DM, a channel with unread
+ *  traffic, an app's bundle — leaves only the conversation to read. */
+type Need =
+  | { read: "thread"; conversation: string; root: string }
+  | { read: "message"; conversation: string; ts: string }
+  | { read: "conversation"; conversation: string };
+
+const needs: Need[] = [];
+const wants = (row: any, conversation: string): Need =>
+  row.thread_ts
+    ? { read: "thread", conversation, root: row.thread_ts }
+    : row.ts
+      ? { read: "message", conversation, ts: row.ts }
+      : { read: "conversation", conversation };
+
+/** A stamp that names a minute. The feed writes the last hour or so relatively
+ *  instead, and that names none. */
+const CLOCK = /^\d{1,2}[:.]\d{2}(?:\s?[ap]\.?m\.?)?$/i;
+
+/** The clock time a message was written, as the feed would stamp it. */
+const minuteOf = (m: Message) => m.at.slice(11, 16);
+const dayOf = (m: Message) => m.at.slice(0, 10);
+
+const rows: Resolved[] = day.rows.map((row: any): Resolved => {
+  const conversation = row.conversation?.id;
+  if (row.error) return { ...row, message: null, why: "the row itself did not parse" };
+  if (!conversation) return { ...row, message: null, why: "the row names no conversation" };
+
+  const need = (): Resolved => {
+    const want = wants(row, conversation);
+    needs.push(want);
+    return { ...row, message: null, why: `its ${want.read} has not been read` };
+  };
+
+  // A row that names its message needs no matching at all, and no stamp: it is
+  // either in the table or it has to be read. That holds when the row names a
+  // thread as well — a mention inside a thread names the reply it is about,
+  // which can be any of them, and the thread is only how that reply is reached.
+  if (row.ts) {
+    const found = table[`${conversation}:${row.ts}`];
+    return found ? { ...row, message: found } : need();
+  }
+
+  // A thread row that names no message is about the thread's latest reply —
+  // which is why the feed stamps it with that reply's time — so the thread's
+  // own order finds it, and no stamp has to be read.
+  if (row.thread_ts) {
+    const replies = messages
+      .filter((m) => m.conversation === conversation && m.thread === row.thread_ts)
+      .sort((a, b) => Number(a.ts) - Number(b.ts));
+    const latest = replies.at(-1);
+    if (latest) return { ...row, message: latest };
+  } else {
+    // A row naming no message at all leaves the minute it was stamped with. A
+    // stamp from the last hour is relative — "55 mins" — and names no minute,
+    // so it is reported rather than guessed at; the next run will stamp that
+    // same row with a clock time and resolve it.
+    if (!CLOCK.test(row.stamp ?? "")) {
+      return { ...row, message: null, why: `stamped "${row.stamp}", which names no minute` };
+    }
+    const candidates = messages.filter(
+      (m) => m.conversation === conversation && dayOf(m) === day.date && minuteOf(m) === row.stamp,
+    );
+    if (candidates.length === 1) return { ...row, message: candidates[0]! };
+    if (candidates.length > 1) {
+      return { ...row, message: null, why: `${candidates.length} messages at ${row.stamp}` };
+    }
+  }
+
+  return need();
+});
+
+// A thread read brings its own root message back too, so a row wanting that
+// message on its own is already served. The two are different reads of
+// different things, which is why comparing the calls would not notice: what
+// they have in common is the message they cover.
+const threads = new Set(
+  needs.filter((n) => n.read === "thread").map((n) => `${n.conversation}:${n.root}`),
+);
+const bracket = (ts: string) => {
+  // Both ends are exclusive, so a second either side of the one the message was
+  // written in. Asking for the newest hundred instead would never reach a
+  // reminder's message, which can be weeks back.
+  const second = Number(ts.split(".")[0]);
+  return `oldest="${second - 1}.000000", latest="${second + 1}.000000"`;
+};
+
+const calls = new Set<string>();
+let covered = 0;
+for (const need of needs) {
+  const pipe = "| bun run add-messages";
+  if (need.read === "thread") {
+    calls.add(
+      `slack_read_thread(channel_id="${need.conversation}", message_ts="${need.root}") ${pipe} --conversation ${need.conversation}`,
+    );
+  } else if (need.read === "conversation") {
+    calls.add(`slack_read_channel(channel_id="${need.conversation}") ${pipe}`);
+  } else if (threads.has(`${need.conversation}:${need.ts}`)) {
+    covered++;
+  } else {
+    calls.add(`slack_read_channel(channel_id="${need.conversation}", ${bracket(need.ts)}) ${pipe}`);
+  }
+}
+
+const out = path.replace(/-rows\.json$/, "-notifications.json");
+const resolution = check(
+  ResolvedNotifications,
+  { date: day.date, at: day.at, rows },
+  "the joined notifications",
+);
+await Bun.write(out, JSON.stringify(resolution, null, 2) + "\n");
+
+const found = rows.filter((r) => r.message);
+console.log(`${found.length} of ${rows.length} notifications carry their message -> ${out}`);
+for (const row of rows) {
+  const what = row.message
+    ? `${row.message.author.display}: ${row.message.text.replace(/\s+/g, " ").slice(0, 48)}`
+    : `— ${row.why ?? "unresolved"}`;
+  console.log(`  ${row.stamp}  ${(row.reason ?? "?").padEnd(20)} ${what}`);
+}
+if (calls.size) {
+  const reads = calls.size === 1 ? "read" : "reads";
+  console.log(`\n${calls.size} ${reads} would close the gaps:`);
+  for (const call of calls) console.log(`  ${call}`);
+  if (covered) {
+    const rows = covered === 1 ? "row" : "rows";
+    console.log(`  (${covered} more ${rows} want a message one of those reads brings back)`);
+  }
+}

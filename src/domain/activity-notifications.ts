@@ -10,6 +10,7 @@
 import { z } from "zod";
 
 import { conversation } from "./conversation.ts";
+import { Message } from "./message.ts";
 import { id } from "./user.ts";
 
 /** One notification, as the page renders it. A row that does not
@@ -61,5 +62,21 @@ export const HtmlRows = z.object({
   html: z.array(z.string()),
 });
 
+/** A notification with the message it points at, once that has been read. A
+ *  message stays null while nobody has read the conversation yet, and `why`
+ *  says which of the two that is. */
+export const Resolved = Notification.extend({
+  message: Message.nullable(),
+  why: z.string().optional(),
+});
+
+/** A day's notifications, each with the message it points at. */
+export const ResolvedNotifications = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "not a date"),
+  at: z.string(),
+  rows: z.array(Resolved),
+});
+
 export type Notification = z.infer<typeof Notification>;
+export type Resolved = z.infer<typeof Resolved>;
 export type HtmlRows = z.infer<typeof HtmlRows>;

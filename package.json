@@ -9,6 +9,7 @@
     "build-users": "bun src/build-users.ts",
     "fetch-activity": "bun src/fetch-activity.ts",
     "fetch-avatars": "bun src/fetch-avatars.ts",
+    "resolve-notifications": "bun src/resolve-notifications.ts",
     "typecheck": "tsc --noEmit",
     "update-avatar": "bun src/update-avatar.ts"
   },
