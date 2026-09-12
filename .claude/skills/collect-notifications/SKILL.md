@@ -25,8 +25,10 @@ open. Check it with `curl -s $SLACK_CDP/json/version`, never with `pgrep`.
 2. `bun run resolve-notifications` — joins what it can and prints the reads that
    would close the rest, each already paired with the command to pipe it into.
 3. Make those calls, **exactly as printed**, and pipe each result into
-   `add-messages` as the line says. Pass `response_format="detailed"`: concise
-   prints neither timestamps nor user ids, and nothing can be keyed from it.
+   `add-messages` as the line says, conversation id and all — it refuses a
+   result whose own header names a different one. Pass
+   `response_format="detailed"`: concise prints neither timestamps nor user ids,
+   and nothing can be keyed from it.
 4. Run `resolve-notifications` again. Repeat until it reports no gaps.
 
 Do not invent a call the report did not ask for, and do not widen one it did:
@@ -45,7 +47,7 @@ report gave. The file is on disk; nobody needs it pasted back.
   reply, which channel history does not carry, and the row does not name the
   thread — a reminder about a reply is the case. Search for the text with
   `slack_search_public_and_private`, take the thread from the result's
-  permalink, read that thread, and pipe it in with `--conversation`. Use
+  permalink, read that thread, and pipe it in under that conversation. Use
   `limit=1`: a search result carries a great deal of surrounding context.
 - **Several messages in one minute** in one conversation. The report says so
   rather than choosing, and choosing is not yours either. Leave it.

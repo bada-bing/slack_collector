@@ -126,17 +126,19 @@ const bracket = (ts: string) => {
 const calls = new Set<string>();
 let covered = 0;
 for (const need of needs) {
-  const pipe = "| bun run add-messages";
+
   if (need.read === "thread") {
     calls.add(
-      `slack_read_thread(channel_id="${need.conversation}", message_ts="${need.root}") ${pipe} --conversation ${need.conversation}`,
+      `slack_read_thread(channel_id="${need.conversation}", message_ts="${need.root}") | bun run add-messages ${need.conversation}`,
     );
   } else if (need.read === "conversation") {
-    calls.add(`slack_read_channel(channel_id="${need.conversation}") ${pipe}`);
+    calls.add(`slack_read_channel(channel_id="${need.conversation}") | bun run add-messages ${need.conversation}`);
   } else if (threads.has(`${need.conversation}:${need.ts}`)) {
     covered++;
   } else {
-    calls.add(`slack_read_channel(channel_id="${need.conversation}", ${bracket(need.ts)}) ${pipe}`);
+    calls.add(
+      `slack_read_channel(channel_id="${need.conversation}", ${bracket(need.ts)}) | bun run add-messages ${need.conversation}`,
+    );
   }
 }
 

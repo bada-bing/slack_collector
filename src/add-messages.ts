@@ -2,12 +2,13 @@
 // answer in prose, so a session makes the call and pipes the answer in; this
 // parses it, validates it and folds it into a table.
 //
-//   <slack_read_channel answer> | bun run add-messages
-//   <slack_read_thread answer>  | bun run add-messages --conversation C0EXAMPLE
+//   <slack_read_channel result> | bun run add-messages C0EXAMPLE
+//   <slack_read_thread result>  | bun run add-messages C0EXAMPLE
 //
-// A thread answer names no conversation, which is why that one needs the flag.
-// Two answer shapes are accepted and nothing else: a shape that does not match
-// is an error rather than a run that adds nothing.
+// The conversation is always given, though a conversation read names its own:
+// a thread read names none, and where both are known the two are checked
+// against each other, which is what catches one read's result being piped in
+// under another's id. Two shapes are accepted and nothing else.
 //
 // `slack_read_channel`:
 //
@@ -79,27 +80,27 @@ function one(block: string, header: RegExp, conversation: string, thread: string
   };
 }
 
-/** A channel answer: a header naming the conversation, then one block per
- *  message. Threads are not part of it, so nothing here knows about them. */
-function fromChannel(answer: string): unknown[] {
+/** A conversation's result: a header naming it, then one block per message.
+ *  Threads are not part of it, so nothing here knows about them. */
+function fromChannel(answer: string, conversation: string): unknown[] {
   const head = /^Channel:[ \t]*(?<name>.+?)[ \t]*\((?<id>[CDG][A-Z0-9]+)\)[ \t]*$/m.exec(answer);
   if (!head?.groups) return [];
+  if (head.groups.id !== conversation) {
+    console.error(`that result is from ${head.groups.id}, not ${conversation} — nothing was written`);
+    process.exit(1);
+  }
   const header = new RegExp(String.raw`^=== Message from ${AUTHOR}[ \t]+at[ \t]+.*?===`, "m");
   return answer
     .split(/^(?==== Message from )/m)
     .slice(1)
-    .map((block) => one(block, header, head.groups!.id!, null))
+    .map((block) => one(block, header, conversation, null))
     .filter((m): m is object => m !== null);
 }
 
-/** A thread answer: the parent, then its replies. Every one of them belongs to
- *  the parent's ts, which is what makes a reply findable at all. */
-function fromThread(answer: string, conversation: string | undefined): unknown[] {
+/** A thread's result: the parent, then its replies. Every one of them belongs
+ *  to the parent's ts, which is what makes a reply findable at all. */
+function fromThread(answer: string, conversation: string): unknown[] {
   if (!answer.includes("=== THREAD PARENT MESSAGE ===")) return [];
-  if (!conversation) {
-    console.error("a thread answer names no conversation — pass --conversation <id>");
-    process.exit(2);
-  }
   const header = new RegExp(String.raw`^From:[ \t]*${AUTHOR}[ \t]*$`, "m");
   const [parentBlock, ...rest] = answer.split(/^=== THREAD REPLIES.*$/m);
   const root = /^Message TS:[ \t]*(\d{10}\.\d{6})/m.exec(parentBlock ?? "")?.[1];
@@ -113,8 +114,11 @@ function fromThread(answer: string, conversation: string | undefined): unknown[]
   return parent ? [parent, ...replies] : replies;
 }
 
-const flag = process.argv.indexOf("--conversation") + 1;
-const conversation = flag > 0 ? process.argv[flag] : undefined;
+const conversation = process.argv[2];
+if (!conversation || !/^[CDG][A-Z0-9]+$/.test(conversation)) {
+  console.error("usage: <a read's result> | bun run add-messages <conversation id>");
+  process.exit(2);
+}
 
 const incoming = await Bun.stdin.text();
 if (!incoming.trim()) {
@@ -124,7 +128,7 @@ if (!incoming.trim()) {
 
 const raw = fromThread(incoming, conversation).length
   ? fromThread(incoming, conversation)
-  : fromChannel(incoming);
+  : fromChannel(incoming, conversation);
 
 if (!raw.length) {
   if (/no messages/i.test(incoming)) {

@@ -20,7 +20,7 @@ Reading today off the Activity feed, and joining each row to its message.
 bun run fetch-activity                      # -> data/activity/<run>-rows.json, and the markup
 bun run fetch-activity --from <html rows>   # read that markup again, with no Slack
 bun run resolve-notifications               # -> <run>-notifications.json, and the reads still wanted
-… | bun run add-messages                    # one read's result -> data/messages.{jsonl,json}
+… | bun run add-messages <conversation>     # one read's result -> data/messages.{jsonl,json}
 ```
 
 ## Looking up who is left
@@ -196,6 +196,10 @@ read that would close it. A session makes those reads, pipes each result into
 
 - **A read needs `response_format="detailed"`.** Concise prints neither
   timestamps nor user ids, so nothing can be keyed from it.
+- **The conversation is always named when collecting**, though a conversation
+  read prints its own in a header: a thread read prints none, and where both are
+  known they are checked against each other, which catches one read's result
+  being piped in under another's id.
 - **A thread reply is not in channel history.** Bracketing its timestamp in a
   conversation read comes back empty, and a reminder about a reply names no
   thread — so searching for the text is the only way in, and the result carries
