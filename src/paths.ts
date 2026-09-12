@@ -23,6 +23,10 @@ export const MESSAGES_RAW = `${DATA}/messages-raw.txt`;
 export const MESSAGES_LOG = `${DATA}/messages.jsonl`;
 /** The log folded down: one entry per message, latest wins. */
 export const MESSAGES = `${DATA}/messages.json`;
+/** Every reactions read, appended as it arrived. */
+export const REACTIONS_RAW = `${DATA}/reactions-raw.txt`;
+/** Who reacted to which message, one entry per message, latest read wins. */
+export const REACTIONS = `${DATA}/reactions.json`;
 /** Mail domains discovered so far. Accumulated, not configured: nothing
  *  enumerates a workspace's domains, so the list is only as complete as the
  *  addresses that have been seen. */

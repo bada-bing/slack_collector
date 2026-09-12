@@ -21,6 +21,7 @@ bun run fetch-activity                      # -> data/activity/<run>-rows.json, 
 bun run fetch-activity --from <html rows>   # read that markup again, with no Slack
 bun run resolve-notifications               # -> <run>-notifications.json, and the reads still wanted
 … | bun run add-messages <conversation>     # one read's result -> data/messages.{jsonl,json}
+… | bun run add-reactions <conv> <ts>       # who reacted -> data/reactions.json
 ```
 
 ## Looking up who is left
@@ -206,6 +207,11 @@ read that would close it. A session makes those reads, pipes each result into
   the thread, which can then be read.
 - **Two messages in one conversation in one minute** are reported rather than
   guessed between.
+- **A message's reactions come in two halves.** A message read tallies them —
+  emoji and count, a skin-tone variant counting as its own — and names nobody.
+  Who reacted is a call per message, so it is asked for only where a card draws
+  their faces, which is a reaction row: its own row names just the first of
+  them.
 - **A row stamped relatively** — "55 mins", for the last hour — names no minute
   to match, so a row that needs one is reported rather than guessed at. The next
   run stamps that same row with a clock time and resolves it.

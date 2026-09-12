@@ -10,7 +10,8 @@
 import { check } from "./check.ts";
 import { ResolvedNotifications, type Resolved } from "./domain/activity-notifications.ts";
 import { type Message, Messages } from "./domain/message.ts";
-import { ACTIVITY, MESSAGES } from "./paths.ts";
+import { Reactors } from "./domain/reaction.ts";
+import { ACTIVITY, MESSAGES, REACTIONS } from "./paths.ts";
 import { permalink } from "./permalink.ts";
 
 const given = process.argv[2];
@@ -24,6 +25,9 @@ const table = (await Bun.file(MESSAGES).exists())
   ? check(Messages, await Bun.file(MESSAGES).json(), MESSAGES)
   : {};
 const messages = Object.values(table);
+const reactors = (await Bun.file(REACTIONS).exists())
+  ? check(Reactors, await Bun.file(REACTIONS).json(), REACTIONS)
+  : {};
 
 /** What a row needs read. A row that names a thread is read as one, whatever
  *  else it names: a reply lives nowhere else, so a read of the conversation
@@ -142,6 +146,20 @@ for (const need of needs) {
   }
 }
 
+// A reaction row is the one kind whose card draws the reactors' faces, and the
+// row names only the first of them. Every other message needs its reactions
+// tallied, which a message read already gives, and nobody named.
+const faces = new Set<string>();
+for (const row of rows) {
+  const key = `${row.conversation?.id}:${row.ts}`;
+  if (row.reason === "reaction" && row.ts && !reactors[key]) {
+    calls.add(
+      `slack_get_reactions(channel_id="${row.conversation!.id}", message_ts="${row.ts}") | bun run add-reactions ${row.conversation!.id} ${row.ts}`,
+    );
+    faces.add(key);
+  }
+}
+
 const out = path.replace(/-rows\.json$/, "-notifications.json");
 const resolution = check(
   ResolvedNotifications,
@@ -152,6 +170,10 @@ await Bun.write(out, JSON.stringify(resolution, null, 2) + "\n");
 
 const found = rows.filter((r) => r.message);
 console.log(`${found.length} of ${rows.length} notifications carry their message -> ${out}`);
+if (faces.size) {
+  const rows = faces.size === 1 ? "row" : "rows";
+  console.log(`  ${faces.size} reaction ${rows} do not yet name who reacted`);
+}
 for (const row of rows) {
   const what = row.message
     ? `${row.message.author.display}: ${row.message.text.replace(/\s+/g, " ").slice(0, 48)}`

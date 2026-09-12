@@ -5,6 +5,7 @@
 import { z } from "zod";
 
 import { conversation } from "./conversation.ts";
+import { Reaction } from "./reaction.ts";
 
 export const Message = z.object({
   conversation,
@@ -20,6 +21,9 @@ export const Message = z.object({
     external: z.string().nullable(),
   }),
   text: z.string(),
+  /** Empty where the message has none, so nothing needs a guard. Who reacted
+   *  is a separate question, and a separate store. */
+  reactions: z.array(Reaction).default([]),
   /** The thread this belongs to, when it was read as one. Reading a channel
    *  says nothing about threads, so it is null there rather than false. */
   thread: z.string().nullable(),

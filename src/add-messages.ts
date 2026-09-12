@@ -48,6 +48,17 @@ const AUTHOR =
 /** What the answer appends after the text, and what therefore ends it. */
 const TRAILER = /^(?:Thread|Files|Reactions|Attachments):[ \t].*$/;
 
+/** What a read reports about a message's reactions: a name and a tally each,
+ *  and nothing about who. `Reactions: key (2), +1::skin-tone-4 (1)` */
+function reactionsOf(block: string): { emoji: string; count: number }[] {
+  const line = /^Reactions:[ \t]*(.+)$/m.exec(block)?.[1];
+  if (!line) return [];
+  return [...line.matchAll(/([^,(]+?)[ \t]*\((\d+)\)/g)].map((m) => ({
+    emoji: m[1]!.trim(),
+    count: Number(m[2]),
+  }));
+}
+
 /** The text of a block: everything after the ts line, minus the lines the
  *  answer adds about the message rather than in it. */
 function textOf(block: string): string {
@@ -76,6 +87,7 @@ function one(block: string, header: RegExp, conversation: string, thread: string
       external: who.external?.trim() ?? null,
     },
     text: textOf(block),
+    reactions: reactionsOf(block),
     thread,
   };
 }
@@ -157,7 +169,13 @@ await append(MESSAGES_LOG, messages.map((m) => JSON.stringify(m)).join("\n") + "
 
 // The log is the record; this table is derived from all of it, so collecting
 // the same answer twice changes nothing and a later read corrects an earlier.
-const log = (await Bun.file(MESSAGES_LOG).text()).split("\n").filter(Boolean).map((l) => JSON.parse(l) as Message);
+// Read the log through the shape rather than as plain JSON: a line written
+// before a field existed gains that field's default here, so adding one costs
+// no migration.
+const log = (await Bun.file(MESSAGES_LOG).text())
+  .split("\n")
+  .filter(Boolean)
+  .map((line, i) => check(Message, JSON.parse(line), `${MESSAGES_LOG} line ${i + 1}`));
 const folded: Record<string, Message> = {};
 let superseded = 0;
 for (const m of log) {
@@ -165,7 +183,11 @@ for (const m of log) {
   if (folded[key]) superseded++;
   // A thread read knows which thread a message belongs to and a channel read
   // does not, so what one learned is not lost when the other runs later.
-  folded[key] = { ...m, thread: m.thread ?? folded[key]?.thread ?? null };
+  folded[key] = {
+    ...m,
+    thread: m.thread ?? folded[key]?.thread ?? null,
+    reactions: m.reactions.length ? m.reactions : (folded[key]?.reactions ?? []),
+  };
 }
 const sorted = Object.fromEntries(Object.entries(folded).sort(([a], [b]) => (a < b ? -1 : 1)));
 await Bun.write(MESSAGES, JSON.stringify(check(Messages, sorted, "the folded table"), null, 2) + "\n");

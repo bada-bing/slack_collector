@@ -6,6 +6,7 @@
   "scripts": {
     "add-attributes": "bun src/add-attributes.ts",
     "add-messages": "bun src/add-messages.ts",
+    "add-reactions": "bun src/add-reactions.ts",
     "build-users": "bun src/build-users.ts",
     "fetch-activity": "bun src/fetch-activity.ts",
     "fetch-avatars": "bun src/fetch-avatars.ts",

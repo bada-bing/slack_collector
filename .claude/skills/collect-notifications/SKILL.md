@@ -24,12 +24,18 @@ open. Check it with `curl -s $SLACK_CDP/json/version`, never with `pgrep`.
    right first time.
 2. `bun run resolve-notifications` — joins what it can and prints the reads that
    would close the rest, each already paired with the command to pipe it into.
-3. Make those calls, **exactly as printed**, and pipe each result into
-   `add-messages` as the line says, conversation id and all — it refuses a
-   result whose own header names a different one. Pass
+3. Make those calls, **exactly as printed**, and pipe each result into the
+   command that line names — `add-messages` for a conversation or a thread,
+   `add-reactions` for who reacted — arguments and all. A message read refuses a
+   result whose own header names a different conversation. Pass
    `response_format="detailed"`: concise prints neither timestamps nor user ids,
    and nothing can be keyed from it.
 4. Run `resolve-notifications` again. Repeat until it reports no gaps.
+
+Which reactions a message has, and how many of each, comes off the message read
+itself — nothing extra is asked for that. Who reacted is a call per message, so
+the report asks for it only on a reaction row, where the card draws every
+reactor's face and the row names only the first.
 
 Do not invent a call the report did not ask for, and do not widen one it did:
 the window in a bracketed read is deliberate, and asking for a conversation's
