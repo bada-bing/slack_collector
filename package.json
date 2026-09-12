@@ -9,6 +9,7 @@
     "add-reactions": "bun src/add-reactions.ts",
     "build-action-triage-input": "bun src/build-action-triage-input.ts",
     "build-users": "bun src/build-users.ts",
+    "fetch-emoji": "bun src/fetch-emoji.ts",
     "fetch-activity": "bun src/fetch-activity.ts",
     "fetch-avatars": "bun src/fetch-avatars.ts",
     "resolve-notifications": "bun src/resolve-notifications.ts",
