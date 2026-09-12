@@ -149,6 +149,10 @@ for (const row of carried) {
   grouped.set(key, [...(grouped.get(key) ?? []), row]);
 }
 
+// The items first: building one is what raises most of the warnings, so a run
+// assembled around them in one breath would carry none of them.
+const items = [...grouped.values()].map(itemOf);
+
 const run = {
   collector: "slack",
   surface: "activity",
@@ -157,7 +161,7 @@ const run = {
   me: person(me),
   warnings: [...warnings],
   custom_emoji_map: {},
-  items: [...grouped.values()].map(itemOf),
+  items,
 };
 
 // The app validates every run it is given, so running its own check here
