@@ -11,6 +11,7 @@ import { check } from "./check.ts";
 import { ResolvedNotifications, type Resolved } from "./domain/activity-notifications.ts";
 import { type Message, Messages } from "./domain/message.ts";
 import { ACTIVITY, MESSAGES } from "./paths.ts";
+import { permalink } from "./permalink.ts";
 
 const given = process.argv[2];
 const path =
@@ -51,15 +52,22 @@ const CLOCK = /^\d{1,2}[:.]\d{2}(?:\s?[ap]\.?m\.?)?$/i;
 const minuteOf = (m: Message) => m.at.slice(11, 16);
 const dayOf = (m: Message) => m.at.slice(0, 10);
 
+/** A row with the message it turned out to be about, and where that lives. */
+const carrying = (row: any, message: Message): Resolved => ({
+  ...row,
+  message,
+  ref: permalink(message),
+});
+
 const rows: Resolved[] = day.rows.map((row: any): Resolved => {
   const conversation = row.conversation?.id;
-  if (row.error) return { ...row, message: null, why: "the row itself did not parse" };
-  if (!conversation) return { ...row, message: null, why: "the row names no conversation" };
+  if (row.error) return { ...row, message: null, ref: null, why: "the row itself did not parse" };
+  if (!conversation) return { ...row, message: null, ref: null, why: "the row names no conversation" };
 
   const need = (): Resolved => {
     const want = wants(row, conversation);
     needs.push(want);
-    return { ...row, message: null, why: `its ${want.read} has not been read` };
+    return { ...row, message: null, ref: null, why: `its ${want.read} has not been read` };
   };
 
   // A row that names its message needs no matching at all, and no stamp: it is
@@ -67,8 +75,8 @@ const rows: Resolved[] = day.rows.map((row: any): Resolved => {
   // thread as well — a mention inside a thread names the reply it is about,
   // which can be any of them, and the thread is only how that reply is reached.
   if (row.ts) {
-    const found = table[`${conversation}:${row.ts}`];
-    return found ? { ...row, message: found } : need();
+    const known = table[`${conversation}:${row.ts}`];
+    return known ? carrying(row, known) : need();
   }
 
   // A thread row that names no message is about the thread's latest reply —
@@ -79,21 +87,21 @@ const rows: Resolved[] = day.rows.map((row: any): Resolved => {
       .filter((m) => m.conversation === conversation && m.thread === row.thread_ts)
       .sort((a, b) => Number(a.ts) - Number(b.ts));
     const latest = replies.at(-1);
-    if (latest) return { ...row, message: latest };
+    if (latest) return carrying(row, latest);
   } else {
     // A row naming no message at all leaves the minute it was stamped with. A
     // stamp from the last hour is relative — "55 mins" — and names no minute,
     // so it is reported rather than guessed at; the next run will stamp that
     // same row with a clock time and resolve it.
     if (!CLOCK.test(row.stamp ?? "")) {
-      return { ...row, message: null, why: `stamped "${row.stamp}", which names no minute` };
+      return { ...row, message: null, ref: null, why: `stamped "${row.stamp}", which names no minute` };
     }
     const candidates = messages.filter(
       (m) => m.conversation === conversation && dayOf(m) === day.date && minuteOf(m) === row.stamp,
     );
-    if (candidates.length === 1) return { ...row, message: candidates[0]! };
+    if (candidates.length === 1) return carrying(row, candidates[0]!);
     if (candidates.length > 1) {
-      return { ...row, message: null, why: `${candidates.length} messages at ${row.stamp}` };
+      return { ...row, message: null, ref: null, why: `${candidates.length} messages at ${row.stamp}` };
     }
   }
 

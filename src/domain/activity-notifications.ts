@@ -67,6 +67,9 @@ export const HtmlRows = z.object({
  *  says which of the two that is. */
 export const Resolved = Notification.extend({
   message: Message.nullable(),
+  /** Where that message lives in Slack, so nothing downstream has to build a
+   *  link out of ids. Null while the message is unknown. */
+  ref: z.string().url().nullable(),
   why: z.string().optional(),
 });
 

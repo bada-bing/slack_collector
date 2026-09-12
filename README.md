@@ -77,7 +77,12 @@ have that browser open the workspace's **People directory**, sorted A to Z:
 ```sh
 SLACK_TEAM=T0EXAMPLE
 SLACK_CDP=http://127.0.0.1:9223
+SLACK_HOST=example.slack.com
 ```
+
+`SLACK_HOST` is the workspace's own Slack host, which its permalinks are
+addressed under — a message's link is `archives/<conversation>/p<timestamp
+without the dot>`, plus `thread_ts` and `cid` when it is a reply.
 
 A conversation's page is `https://app.slack.com/client/<team>/<conversation id>`
 — verified for a channel and a DM, and *not* a route for a user id. Every
