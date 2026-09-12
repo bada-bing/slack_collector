@@ -1,0 +1,188 @@
+// Turn a day's resolved notifications into the run the action item triage app
+// reads.
+//
+//   bun run build-action-triage-input [data/activity/<run>-notifications.json]
+//
+// Everything the app needs that Slack does not report — who I am, which user
+// groups I belong to, what can be done about an item — is settled here, since
+// the collector is the only end that knows the workspace. The result is checked
+// against the app's own contract before it is written, so both ends agree by
+// running the same validator rather than by staying in step.
+
+import { check } from "./check.ts";
+import { ResolvedNotifications, type Resolved } from "./domain/activity-notifications.ts";
+import { Reactors } from "./domain/reaction.ts";
+import { Users } from "./domain/user.ts";
+import { ACTIVITY, REACTIONS, TRIAGE_INPUT, UNLISTED, USERS } from "./paths.ts";
+
+/** The app's contract, which owns the shape and the validator. Absolute, since
+ *  it lives in another repository. */
+const CONTRACT = Bun.env.TRIAGE_CONTRACT;
+if (!CONTRACT) throw new Error("TRIAGE_CONTRACT is not set — see .env in the README");
+
+const me = Bun.env.SLACK_ME;
+if (!me) throw new Error("SLACK_ME is not set — see .env in the README");
+const myGroups = (Bun.env.SLACK_MY_USER_GROUPS ?? "").split(",").filter(Boolean);
+
+/** What can be done about anything the feed put in front of me. The app carries
+ *  out both, and neither needs anything the card cannot supply. */
+const PROPOSALS = [
+  { name: "dismiss", args: {}, resolves: true },
+  { name: "create-errand", args: {}, resolves: true },
+];
+
+/** What could not be resolved, said once however often it was met. */
+const warnings = new Set<string>();
+
+const given = process.argv[2];
+const path =
+  given ??
+  [...new Bun.Glob("*-notifications.json").scanSync(ACTIVITY)]
+    .sort()
+    .at(-1)
+    ?.replace(/^/, `${ACTIVITY}/`);
+if (!path) throw new Error(`no notifications in ${ACTIVITY} — run resolve-notifications first`);
+
+const day = check(ResolvedNotifications, await Bun.file(path).json(), path);
+
+async function table<T>(file: string, schema: Parameters<typeof check<T>>[0]): Promise<T> {
+  return (await Bun.file(file).exists()) ? check(schema, await Bun.file(file).json(), file) : ({} as T);
+}
+const listed = await table(USERS, Users);
+const unlisted = await table(UNLISTED, Users);
+const reactors = await table(REACTIONS, Reactors);
+
+/** Anyone the run names, in the shape the app draws them in. An app and
+ *  Slackbot are users Slack does not list among people, which is the same thing
+ *  the index means by unlisted. */
+function person(id: string, display?: string | null, avatar?: string | null) {
+  const known = listed[id] ?? unlisted[id];
+  const name = known?.display ?? display ?? id;
+  const picture = known?.avatar ?? avatar ?? null;
+  if (!picture) warnings.add(`no avatar for ${id} — emitted null`);
+  return { id, display: name, avatar: picture, is_bot: id in unlisted || id.startsWith("B") };
+}
+
+/** A message's reactions, each with whoever left it where that has been read.
+ *  A message read gives the emoji and the count; who reacted is a call of its
+ *  own, so the list is empty rather than absent until it has been made. */
+function reactionsOf(key: string, message: Resolved["message"]) {
+  const named = reactors[key] ?? [];
+  return (message?.reactions ?? []).map((r) => ({
+    ...r,
+    users: (named.find((n) => n.emoji === r.emoji)?.users ?? []).map((u) => person(u.id, u.display)),
+  }));
+}
+
+/** Where a notification happened. A `D` is a conversation with one person; a
+ *  `G` is a legacy private channel or a group DM and Slack's id says which it
+ *  is nowhere, so it is reported rather than guessed at. */
+function conversationOf(row: Resolved) {
+  const id = row.conversation!.id!;
+  if (id.startsWith("G")) warnings.add(`${id} could be a group dm — emitted as a channel`);
+  return {
+    id,
+    name: row.conversation!.name ?? id,
+    kind: id.startsWith("D") ? ("dm" as const) : ("channel" as const),
+    is_private: null,
+  };
+}
+
+/** One notification as a reason the item is here. The actor is the row's
+ *  sender: usually the author, but a reactor on a reaction row, and nobody at
+ *  all on a reminder. */
+function reasonOf(row: Resolved) {
+  const sender = row.sender?.id
+    ? { actor: person(row.sender.id, row.sender.label, row.sender.avatar) }
+    : {};
+  return {
+    reason: row.reason!,
+    ts: row.ts ?? row.message!.ts,
+    raw: row.raw!,
+    ...sender,
+  };
+}
+
+function messageOf(row: Resolved) {
+  const m = row.message!;
+  return {
+    ts: m.ts,
+    text: m.text,
+    author: person(m.author.id, m.author.display),
+    reactions: reactionsOf(`${m.conversation}:${m.ts}`, row.message),
+  };
+}
+
+/** Several notifications about the same message are one item, the leading one
+ *  first — which is the feed's own order, newest first. What surrounds the
+ *  message is not collected yet, so the exchange is left empty. */
+function itemOf(rows: Resolved[]) {
+  const lead = rows[0]!;
+  const message = messageOf(lead);
+  return {
+    id: `${lead.message!.conversation}:${lead.message!.ts}`,
+    content: { message },
+    context: {
+      location: {
+        conversation: conversationOf(lead),
+        thread: lead.message!.thread === lead.message!.ts ? null : lead.message!.thread,
+      },
+      reasons: rows.map(reasonOf),
+      exchange: { reply_count: 0, last_activity: message.ts, history: [] },
+    },
+    meta: { ref: lead.ref! },
+    proposals: PROPOSALS,
+  };
+}
+
+const carried = day.rows.filter((row) => {
+  if (!row.message || !row.ref) {
+    warnings.add(`${row.raw}: ${row.why ?? "no message"} — left out`);
+    return false;
+  }
+  return true;
+});
+
+const grouped = new Map<string, Resolved[]>();
+for (const row of carried) {
+  const key = `${row.message!.conversation}:${row.message!.ts}`;
+  grouped.set(key, [...(grouped.get(key) ?? []), row]);
+}
+
+const run = {
+  collector: "slack",
+  surface: "activity",
+  collected_at: day.at,
+  my_user_groups: myGroups,
+  me: person(me),
+  warnings: [...warnings],
+  custom_emoji_map: {},
+  items: [...grouped.values()].map(itemOf),
+};
+
+// The app validates every run it is given, so running its own check here
+// refuses a run where it was built rather than where it is served. It is
+// written aside and checked first: a build that fails leaves the last good run
+// in place, and the one that failed beside it to be looked at.
+const aside = `${TRIAGE_INPUT}.checking`;
+await Bun.write(aside, JSON.stringify(run, null, 2) + "\n");
+const validated = Bun.spawnSync(["bun", `${CONTRACT}/validate.ts`, aside], {
+  stdout: "inherit",
+  stderr: "inherit",
+});
+
+console.log(`${day.rows.length} notifications -> ${run.items.length} items`);
+for (const [key, rows] of grouped) {
+  console.log(`  ${key}  ${rows.map((r) => r.reason).join(", ")}`);
+}
+for (const warning of warnings) console.log(`  ! ${warning}`);
+
+if (validated.exitCode !== 0) {
+  console.error(`\nthat run does not match the contract — ${TRIAGE_INPUT} is unchanged`);
+  console.error(`the run that failed is at ${aside}`);
+  process.exit(validated.exitCode ?? 1);
+}
+
+await Bun.write(TRIAGE_INPUT, Bun.file(aside));
+await Bun.file(aside).delete();
+console.log(`-> ${TRIAGE_INPUT}`);

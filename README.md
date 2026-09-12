@@ -24,6 +24,33 @@ bun run resolve-notifications               # -> <run>-notifications.json, and t
 … | bun run add-reactions <conv> <ts>       # who reacted -> data/reactions.json
 ```
 
+Building what the action item triage app reads.
+
+```sh
+bun run build-action-triage-input           # -> data/triage-input.json, validated
+```
+
+## What the app is given
+
+The app reads a run: the items, and everything about them Slack does not report.
+The collector settles that last part, since it is the only end that knows the
+workspace — who I am, which user groups I belong to, and what can be done about
+an item, which is to dismiss it or make an errand of it.
+
+An item is a message, so notifications about the same message are one item with
+a reason each, the leading one first. A notification whose message has not been
+read yet is left out and said so in the run's warnings, rather than emitted half
+built.
+
+Every user id met along the way — a message's author, a row's sender, whoever
+reacted — is looked up in the index at this point and nowhere earlier. The reads
+already name people, so what the index adds is the picture. That is also why
+re-seeding the index changes a run without re-reading anything from Slack.
+
+The shape belongs to the app, not here: `TRIAGE_CONTRACT` points at it, and the
+run is checked with the app's own validator before it is written. Both ends
+running the same check is what keeps them in step.
+
 ## Looking up who is left
 
 Seeding repeats, because the two halves rarely line up on the first pass.
@@ -79,7 +106,19 @@ have that browser open the workspace's **People directory**, sorted A to Z:
 SLACK_TEAM=T0EXAMPLE
 SLACK_CDP=http://127.0.0.1:9223
 SLACK_HOST=example.slack.com
+SLACK_ME=U0EXAMPLE
+SLACK_MY_USER_GROUPS=S0EXAMPLE,S0OTHER
+TRIAGE_CONTRACT=/path/to/action_item_triage/packages/contract
 ```
+
+`SLACK_ME` is whoever the feed is read as — the id alone, since the display name
+and the picture come from the user index like anyone else's. What is mine is
+worked out against it rather than decided here.
+
+`SLACK_MY_USER_GROUPS` is the groups I belong to. Slack keeps membership on the
+group and exposes it nowhere a collector can read, so it has to be written down:
+without it nothing separates a group mention that reaches me from one naming a
+group I am not in.
 
 `SLACK_HOST` is the workspace's own Slack host, which its permalinks are
 addressed under — a message's link is `archives/<conversation>/p<timestamp

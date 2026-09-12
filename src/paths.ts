@@ -32,3 +32,6 @@ export const REACTIONS = `${DATA}/reactions.json`;
  *  addresses that have been seen. */
 export const DOMAINS = `${DATA}/domains.json`;
 
+/** The run the action item triage app reads: a day's notifications, with
+ *  everything the app needs that Slack does not report. */
+export const TRIAGE_INPUT = `${DATA}/triage-input.json`;

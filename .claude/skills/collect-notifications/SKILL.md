@@ -1,15 +1,16 @@
 ---
 name: collect-notifications
-description: Read today's rows off the Slack Activity feed and give each one the message it points at.
+description: Read today's rows off the Slack Activity feed, give each one the message it points at, and build the run the action item triage app reads.
 model: sonnet
 effort: medium
 ---
 
 # Collect today's notifications
 
-Read the day's Activity feed and leave behind one file: every row of today with
-the message it is about. The scripts do the reading and the joining; you make
-the Slack calls they ask for, because a script cannot.
+Read the day's Activity feed and leave behind the run the action item triage
+app reads: today's rows, each with the message it is about. The scripts do the
+reading, the joining and the building; you make the Slack calls they ask for,
+because a script cannot.
 
 ## Before anything
 
@@ -22,15 +23,27 @@ open. Check it with `curl -s $SLACK_CDP/json/version`, never with `pgrep`.
 1. `bun run fetch-activity` — reads the rows the feed has drawn and keeps
    today's. It writes the markup beside them, so nothing here has to be got
    right first time.
-2. `bun run resolve-notifications` — joins what it can and prints the reads that
-   would close the rest, each already paired with the command to pipe it into.
-3. Make those calls, **exactly as printed**, and pipe each result into the
-   command that line names — `add-messages` for a conversation or a thread,
-   `add-reactions` for who reacted — arguments and all. A message read refuses a
-   result whose own header names a different conversation. Pass
-   `response_format="detailed"`: concise prints neither timestamps nor user ids,
-   and nothing can be keyed from it.
-4. Run `resolve-notifications` again. Repeat until it reports no gaps.
+2. `bun run resolve-notifications` — finds the message each row is about.
+   It prints a line per row with the message it found.
+   Where a message has not been read yet, it prints the Slack call that would
+   fetch it, and the command to pipe the result into.
+3. Make those calls. They are Slack MCP calls, which is the part no script can
+   do — the scripts never touch Slack. Run each **exactly as printed** and pipe
+   the result into the command that line names — `add-messages` for a
+   conversation or a thread, `add-reactions` for who reacted — arguments and
+   all. A message read refuses a result whose own header names a different
+   conversation. Pass `response_format="detailed"`: concise prints neither
+   timestamps nor user ids, and nothing can be keyed from it.
+4. `bun run resolve-notifications` again. Repeat until it reports no gaps,
+   which for most days is one more run.
+5. `bun run build-action-triage-input` — turns the day into the run and checks
+   it against the app's own contract. A notification whose message was never
+   read is left out and said so in the warnings, so run it once the gaps are
+   closed.
+
+What each script keeps is defined in `src/domain/` — a message, a reaction, a
+notification. The run's shape is not ours: it belongs to the app, at
+`TRIAGE_CONTRACT`, and `build-action-triage-input` checks against it.
 
 Which reactions a message has, and how many of each, comes off the message read
 itself — nothing extra is asked for that. Who reacted is a call per message, so
@@ -44,8 +57,9 @@ newest hundred instead will not reach a message from weeks back.
 ## What to report
 
 The counts and the gaps, never the table. How many notifications the day has,
-how many carry their message, and anything still unresolved with the reason the
-report gave. The file is on disk; nobody needs it pasted back.
+how many carry their message, how many items the run holds, and anything still
+unresolved with the reason the report gave — the run's own warnings included.
+The files are on disk; nobody needs them pasted back.
 
 ## Two things that are not gaps
 
