@@ -9,9 +9,8 @@
 
 import { z } from "zod";
 
+import { conversation } from "./conversation.ts";
 import { id } from "./user.ts";
-
-const conversation = z.string().regex(/^[CDG][A-Z0-9]+$/, "not a conversation id");
 
 /** One notification, as the page renders it. A row that does not
  *  parse keeps its key and carries `error` instead of the rest, so a change in

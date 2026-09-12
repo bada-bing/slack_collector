@@ -16,6 +16,13 @@ export const ACTIVITY = `${DATA}/activity`;
 /** People the People directory does not list — apps, Slackbot — in the same
  *  shape as users.json, since nothing joins them: each is added whole. */
 export const UNLISTED = `${DATA}/unlisted.json`;
+/** Every answer about messages, appended as it arrived — the raw is the source,
+ *  and the table below is only ever derived from it. */
+export const MESSAGES_RAW = `${DATA}/messages-raw.txt`;
+/** Parsed messages, appended as they arrive. */
+export const MESSAGES_LOG = `${DATA}/messages.jsonl`;
+/** The log folded down: one entry per message, latest wins. */
+export const MESSAGES = `${DATA}/messages.json`;
 /** Mail domains discovered so far. Accumulated, not configured: nothing
  *  enumerates a workspace's domains, so the list is only as complete as the
  *  addresses that have been seen. */
