@@ -24,6 +24,10 @@ export const Message = z.object({
   /** Empty where the message has none, so nothing needs a guard. Who reacted
    *  is a separate question, and a separate store. */
   reactions: z.array(Reaction).default([]),
+  /** How many replies the thread has, which only a conversation read reports
+   *  and only about the message the thread hangs off. Null everywhere else —
+   *  including on a reply, which knows nothing about its siblings. */
+  replies: z.number().int().nonnegative().nullable().default(null),
   /** The thread this belongs to, when it was read as one. Reading a channel
    *  says nothing about threads, so it is null there rather than false. */
   thread: z.string().nullable(),
@@ -34,3 +38,4 @@ export const Message = z.object({
 export const Messages = z.record(z.string(), Message);
 
 export type Message = z.infer<typeof Message>;
+export type Messages = z.infer<typeof Messages>;

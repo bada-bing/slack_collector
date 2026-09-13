@@ -8,6 +8,7 @@
 // this again — the same loop as build-users, and for the same reason.
 
 import { check } from "./check.ts";
+import { HISTORY, incomplete } from "./exchange.ts";
 import { ResolvedNotifications, type Resolved } from "./domain/activity-notifications.ts";
 import { type Message, Messages } from "./domain/message.ts";
 import { Reactors } from "./domain/reaction.ts";
@@ -144,6 +145,17 @@ for (const need of needs) {
       `slack_read_channel(channel_id="${need.conversation}", ${bracket(need.ts)}) | bun run add-messages ${need.conversation}`,
     );
   }
+}
+
+// A card shows the thread around the message, so a thread the table holds only
+// part of wants a read of its own — which is the same read whichever of its
+// messages the row was about, since a thread is named by its root.
+for (const row of rows) {
+  if (!row.message || !incomplete(table, row.message)) continue;
+  const root = row.message.thread ?? row.message.ts;
+  calls.add(
+    `slack_read_thread(channel_id="${row.message.conversation}", message_ts="${root}", limit=${HISTORY}) | bun run add-messages ${row.message.conversation}`,
+  );
 }
 
 // A reaction row is the one kind whose card draws the reactors' faces, and the

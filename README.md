@@ -36,6 +36,25 @@ Building what the action item triage app reads.
 bun run build-action-triage-input           # -> data/triage-input.json, validated
 ```
 
+## The exchange
+
+A card shows the thread around the message, because a reply cannot be judged
+without the question. A thread is the unit: its root and its replies, oldest to
+newest, and nothing is walked back for a message that has no thread.
+
+Long threads are not carried whole. `HISTORY` in `src/exchange.ts` caps them at
+thirty replies, and a thread read returns the **newest** ones, so what a card
+holds is the root and where the thread got to. How long it really is comes from
+a different read: a conversation read prints `Thread: 140 replies`, and a thread
+read prints only how many it returned. That number is the difference between a
+card that says "the newest 30 of 140" and one that quietly claims to have it
+all — and it is why the count is stored on the root message rather than counted
+from what is held.
+
+The cursor a truncated read hands back is deliberately dropped. It is a position
+in one paging session, it goes stale, and keeping it would invite the read we
+decided not to make: past the cap, the card sends me to Slack.
+
 ## Emoji
 
 Slack writes an emoji as a shortcode, and the app expects a glyph — keeping a

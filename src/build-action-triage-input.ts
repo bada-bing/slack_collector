@@ -11,11 +11,13 @@
 
 import { check } from "./check.ts";
 import { glyph, substitute } from "./emoji.ts";
+import { exchangeOf } from "./exchange.ts";
 import { ResolvedNotifications, type Resolved } from "./domain/activity-notifications.ts";
 import { Emoji } from "./domain/emoji.ts";
 import { Reactors } from "./domain/reaction.ts";
 import { Users } from "./domain/user.ts";
-import { ACTIVITY, EMOJI, REACTIONS, UNLISTED, USERS } from "./paths.ts";
+import { Messages, type Message } from "./domain/message.ts";
+import { ACTIVITY, EMOJI, MESSAGES, REACTIONS, UNLISTED, USERS } from "./paths.ts";
 
 /** The app's contract, which owns the shape and the validator. Absolute, since
  *  it lives in another repository. */
@@ -58,6 +60,7 @@ const listed = await table(USERS, Users);
 const unlisted = await table(UNLISTED, Users);
 const reactors = await table(REACTIONS, Reactors);
 const emoji = await table(EMOJI, Emoji);
+const messages = await table(MESSAGES, Messages);
 
 /** Which of the workspace's own emoji this run actually uses. The map belongs
  *  to the run, so it carries those and not the workspace's several hundred. */
@@ -125,13 +128,14 @@ function reasonOf(row: Resolved) {
   };
 }
 
-function messageOf(row: Resolved) {
-  const m = row.message!;
+/** One message in the shape the app draws it, whether it is the one the
+ *  notification is about or one of those around it. */
+function asMessage(m: Message) {
   return {
     ts: m.ts,
     text: substitute(m.text, unknown),
     author: person(m.author.id, m.author.display),
-    reactions: reactionsOf(`${m.conversation}:${m.ts}`, row.message),
+    reactions: reactionsOf(`${m.conversation}:${m.ts}`, m),
   };
 }
 
@@ -140,7 +144,8 @@ function messageOf(row: Resolved) {
  *  message is not collected yet, so the exchange is left empty. */
 function itemOf(rows: Resolved[]) {
   const lead = rows[0]!;
-  const message = messageOf(lead);
+  const message = asMessage(lead.message!);
+  const around = exchangeOf(messages, lead.message!);
   return {
     id: `${lead.message!.conversation}:${lead.message!.ts}`,
     content: { message },
@@ -150,7 +155,12 @@ function itemOf(rows: Resolved[]) {
         thread: lead.message!.thread === lead.message!.ts ? null : lead.message!.thread,
       },
       reasons: rows.map(reasonOf),
-      exchange: { reply_count: 0, last_activity: message.ts, history: [] },
+      exchange: {
+        reply_count: around.reply_count,
+        last_activity: around.last_activity,
+        history: around.history.map(asMessage),
+        ...(around.in_reply_to ? { in_reply_to: asMessage(around.in_reply_to) } : {}),
+      },
     },
     meta: { ref: lead.ref! },
     proposals: PROPOSALS,

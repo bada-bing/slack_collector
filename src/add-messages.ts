@@ -71,6 +71,14 @@ function textOf(block: string): string {
   return body.join("\n").trim();
 }
 
+/** A conversation read says how long a message's thread is, in a trailer the
+ *  text has already been stripped of. A thread read says nothing of the kind:
+ *  its own "(N total)" counts the page it returned, not the thread. */
+function repliesOf(block: string): number | null {
+  const said = /^Thread:[ \t]*(\d+)[ \t]+repl/m.exec(block);
+  return said ? Number(said[1]) : null;
+}
+
 function one(block: string, header: RegExp, conversation: string, thread: string | null): unknown | null {
   const who = header.exec(block)?.groups;
   const ts = /^Message TS:[ \t]*(\d{10}\.\d{6})[ \t]*$/m.exec(block)?.[1];
@@ -88,6 +96,7 @@ function one(block: string, header: RegExp, conversation: string, thread: string
     },
     text: textOf(block),
     reactions: reactionsOf(block),
+    replies: repliesOf(block),
     thread,
   };
 }
@@ -186,6 +195,7 @@ for (const m of log) {
   folded[key] = {
     ...m,
     thread: m.thread ?? folded[key]?.thread ?? null,
+    replies: m.replies ?? folded[key]?.replies ?? null,
     reactions: m.reactions.length ? m.reactions : (folded[key]?.reactions ?? []),
   };
 }
