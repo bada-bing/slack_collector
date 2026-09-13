@@ -15,7 +15,7 @@ import { ResolvedNotifications, type Resolved } from "./domain/activity-notifica
 import { Emoji } from "./domain/emoji.ts";
 import { Reactors } from "./domain/reaction.ts";
 import { Users } from "./domain/user.ts";
-import { ACTIVITY, EMOJI, REACTIONS, TRIAGE_INPUT, UNLISTED, USERS } from "./paths.ts";
+import { ACTIVITY, EMOJI, REACTIONS, UNLISTED, USERS } from "./paths.ts";
 
 /** The app's contract, which owns the shape and the validator. Absolute, since
  *  it lives in another repository. */
@@ -46,6 +46,10 @@ const path =
 if (!path) throw new Error(`no notifications in ${ACTIVITY} — run resolve-notifications first`);
 
 const day = check(ResolvedNotifications, await Bun.file(path).json(), path);
+
+// Beside the notifications it was built from, and named for the same run: a
+// day is a run of the feed, and yesterday's run is still worth serving.
+const TRIAGE_INPUT = path.replace(/-notifications\.json$/, "-triage-input.json");
 
 async function table<T>(file: string, schema: Parameters<typeof check<T>>[0]): Promise<T> {
   return (await Bun.file(file).exists()) ? check(schema, await Bun.file(file).json(), file) : ({} as T);
