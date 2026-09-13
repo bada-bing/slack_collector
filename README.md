@@ -14,6 +14,12 @@ bun run fetch-avatars     # the People directory in the browser -> data/avatars.
 bun run build-users         # both -> data/users.json, and a report
 ```
 
+Seeding the workspace's own emoji — the ones Slack has no glyph for.
+
+```sh
+bun run fetch-emoji         # the Customize page in the browser -> data/emoji.json
+```
+
 Reading today off the Activity feed, and joining each row to its message.
 
 ```sh
@@ -29,6 +35,23 @@ Building what the action item triage app reads.
 ```sh
 bun run build-action-triage-input           # -> data/triage-input.json, validated
 ```
+
+## Emoji
+
+Slack writes an emoji as a shortcode, and the app expects a glyph — keeping a
+shortcode to mean the one thing a glyph cannot say: that the workspace uploaded
+this one itself and the image is in the run's map. So the build translates,
+using a copy of the standard table in `src/emoji-shortcodes.json`.
+
+A skin tone follows the glyph's first codepoint rather than the whole sequence,
+and the variation selector goes with it — appended instead, it draws as two
+glyphs side by side.
+
+The workspace's own emoji have no glyph at all, and their image URL carries an
+unguessable hash, so it can only be read off the Customize page. That page
+ignores a query and offers nothing to type into, so one emoji cannot be asked
+for by name: the list is read whole, which is why `fetch-emoji` is a seed. The
+run then carries only the ones it used, not the workspace's several hundred.
 
 ## What the app is given
 

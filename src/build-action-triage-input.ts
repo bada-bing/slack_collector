@@ -10,10 +10,12 @@
 // running the same validator rather than by staying in step.
 
 import { check } from "./check.ts";
+import { glyph, substitute } from "./emoji.ts";
 import { ResolvedNotifications, type Resolved } from "./domain/activity-notifications.ts";
+import { Emoji } from "./domain/emoji.ts";
 import { Reactors } from "./domain/reaction.ts";
 import { Users } from "./domain/user.ts";
-import { ACTIVITY, REACTIONS, TRIAGE_INPUT, UNLISTED, USERS } from "./paths.ts";
+import { ACTIVITY, EMOJI, REACTIONS, TRIAGE_INPUT, UNLISTED, USERS } from "./paths.ts";
 
 /** The app's contract, which owns the shape and the validator. Absolute, since
  *  it lives in another repository. */
@@ -51,6 +53,21 @@ async function table<T>(file: string, schema: Parameters<typeof check<T>>[0]): P
 const listed = await table(USERS, Users);
 const unlisted = await table(UNLISTED, Users);
 const reactors = await table(REACTIONS, Reactors);
+const emoji = await table(EMOJI, Emoji);
+
+/** Which of the workspace's own emoji this run actually uses. The map belongs
+ *  to the run, so it carries those and not the workspace's several hundred. */
+const used = new Set<string>();
+
+/** A shortcode with no glyph is the workspace's own, so it stays a shortcode
+ *  and the image is looked up beside it. One with no image either is reported:
+ *  the card can draw neither, and nothing else would say so. */
+function unknown(name: string) {
+  const own = name.split("::")[0]!;
+  if (emoji[own]) used.add(own);
+  else warnings.add(`no glyph and no image for :${own}: — left as a shortcode`);
+  return `:${name}:`;
+}
 
 /** Anyone the run names, in the shape the app draws them in. An app and
  *  Slackbot are users Slack does not list among people, which is the same thing
@@ -70,6 +87,7 @@ function reactionsOf(key: string, message: Resolved["message"]) {
   const named = reactors[key] ?? [];
   return (message?.reactions ?? []).map((r) => ({
     ...r,
+    emoji: glyph(r.emoji) ?? unknown(r.emoji),
     users: (named.find((n) => n.emoji === r.emoji)?.users ?? []).map((u) => person(u.id, u.display)),
   }));
 }
@@ -107,7 +125,7 @@ function messageOf(row: Resolved) {
   const m = row.message!;
   return {
     ts: m.ts,
-    text: m.text,
+    text: substitute(m.text, unknown),
     author: person(m.author.id, m.author.display),
     reactions: reactionsOf(`${m.conversation}:${m.ts}`, row.message),
   };
@@ -160,7 +178,7 @@ const run = {
   my_user_groups: myGroups,
   me: person(me),
   warnings: [...warnings],
-  custom_emoji_map: {},
+  custom_emoji_map: Object.fromEntries([...used].sort().map((n) => [n, emoji[n]!])),
   items,
 };
 
