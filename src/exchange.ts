@@ -46,18 +46,25 @@ export function incomplete(table: Messages, message: Message): boolean {
   return held < Math.min(lengthOf(messages), HISTORY);
 }
 
+/** The root, where this message is the reply that answers it. Slack's replies
+ *  are flat — a reply names no message — so the only one that can be said to
+ *  answer the root is the first, and only where the whole thread is held: with
+ *  the oldest replies missing, the first one held is not the first there was. */
+function answered(messages: Message[], message: Message, length: number): Message | undefined {
+  const [root, ...replies] = messages;
+  const whole = replies.length === length;
+  return whole && replies[0]?.ts === message.ts ? root : undefined;
+}
+
 /** What a card says about the exchange: what it holds, how long the thread
- *  really is, when it last moved, and the message being replied to where this
- *  one is a reply. */
+ *  really is, when it last moved, and the message this one answers. */
 export function exchangeOf(table: Messages, message: Message) {
   const messages = threadOf(table, message);
-  const history = carried(messages);
-  const root = messages[0];
-  const reply = message.thread !== null && message.thread !== message.ts;
+  const length = lengthOf(messages);
   return {
-    reply_count: lengthOf(messages),
+    reply_count: length,
     last_activity: messages.at(-1)?.ts ?? message.ts,
-    history,
-    in_reply_to: reply ? root : undefined,
+    history: carried(messages),
+    in_reply_to: answered(messages, message, length),
   };
 }
