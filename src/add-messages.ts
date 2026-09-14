@@ -64,10 +64,10 @@ function reactionsOf(block: string): { emoji: string; count: number }[] {
 function textOf(block: string): string {
   const lines = block.split("\n");
   const start = lines.findIndex((l) => /^Message TS:/.test(l));
-  const body = lines.slice(start + 1);
-  // Blank lines go too: a trailer sitting behind one would otherwise stay in
-  // the text, since the strip stops at the first line it does not recognise.
-  while (body.length && (!body.at(-1)!.trim() || TRAILER.test(body.at(-1)!.trim()))) body.pop();
+  // Wherever it sits, not only at the end: an attachment is printed after the
+  // reactions, so a message carrying one keeps its trailer in the middle.
+  const body = lines.slice(start + 1).filter((l) => !TRAILER.test(l.trim()));
+  while (body.length && !body.at(-1)!.trim()) body.pop();
   return body.join("\n").trim();
 }
 
