@@ -278,7 +278,13 @@ row needs read follows from what its key names:
 |---|---|
 | a thread | that thread — a reply lives nowhere else |
 | a message and no thread | that message alone |
-| neither | the conversation, and take the message at the row's minute |
+| only its conversation | the conversation's newest message |
+
+A row that names only its conversation — a DM, an app's DM, a channel post — is
+Slack saying the conversation has something new, so it leads with the newest
+message there. A clock stamp picks that message out by its minute; any other
+stamp names no minute, and the newest message held is taken, or read with a
+channel read of one message when none is.
 
 Reminders are not collected. A reminder is set by me rather than wanted of me,
 and a reminded message that is a thread reply is out of a channel read's reach,

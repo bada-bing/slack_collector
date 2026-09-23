@@ -98,19 +98,22 @@ const rows: Resolved[] = day.rows.map((row: any): Resolved => {
     const latest = replies.at(-1);
     if (latest) return carrying(row, latest);
   } else {
-    // A row naming no message at all leaves the minute it was stamped with. A
-    // stamp from the last hour is relative — "55 mins" — and names no minute,
-    // so it is reported rather than guessed at; the next run will stamp that
-    // same row with a clock time and resolve it.
-    if (!CLOCK.test(row.stamp ?? "")) {
-      return { ...row, message: null, ref: null, why: `stamped "${row.stamp}", which names no minute` };
-    }
-    const candidates = messages.filter(
-      (m) => m.conversation === conversation && dayOf(m) === day.date && minuteOf(m) === row.stamp,
-    );
-    if (candidates.length === 1) return carrying(row, candidates[0]!);
-    if (candidates.length > 1) {
-      return { ...row, message: null, ref: null, why: `${candidates.length} messages at ${row.stamp}` };
+    // A row naming no message at all — a DM, an app's DM, a channel post —
+    // leads with the conversation's newest message. A clock stamp names the
+    // minute of it, which picks it out of what is held; any other stamp names
+    // no minute, so the newest message held for the conversation is taken, and
+    // the read below is what brings one in when none is.
+    // A thread's root sits in the conversation too; its replies do not.
+    const own = messages.filter((m) => m.conversation === conversation && (!m.thread || m.thread === m.ts));
+    if (CLOCK.test(row.stamp ?? "")) {
+      const candidates = own.filter((m) => dayOf(m) === day.date && minuteOf(m) === row.stamp);
+      if (candidates.length === 1) return carrying(row, candidates[0]!);
+      if (candidates.length > 1) {
+        return { ...row, message: null, ref: null, why: `${candidates.length} messages at ${row.stamp}` };
+      }
+    } else {
+      const newest = own.sort((a, b) => Number(a.ts) - Number(b.ts)).at(-1);
+      if (newest) return carrying(row, newest);
     }
   }
 
@@ -141,7 +144,10 @@ for (const need of needs) {
       `slack_read_thread(channel_id="${need.conversation}", message_ts="${need.root}") | bun run add-messages ${need.conversation}`,
     );
   } else if (need.read === "conversation") {
-    calls.add(`slack_read_channel(channel_id="${need.conversation}") | bun run add-messages ${need.conversation}`);
+    // The newest message is the one such a row leads with, so one is enough.
+    calls.add(
+      `slack_read_channel(channel_id="${need.conversation}", limit=1) | bun run add-messages ${need.conversation}`,
+    );
   } else if (threads.has(`${need.conversation}:${need.ts}`)) {
     covered++;
   } else {
