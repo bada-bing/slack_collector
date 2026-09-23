@@ -167,6 +167,10 @@ function itemOf(rows: Resolved[]) {
   };
 }
 
+// The feed held more than the run would take, so what is on the board is not
+// all that is owed. Clearing some and running again brings in the rest.
+if (day.more) warnings.add(`the feed has more than ${day.limit} rows — cut short at the limit`);
+
 const carried = day.rows.filter((row) => {
   if (!row.message || !row.ref) {
     warnings.add(`${row.raw}: ${row.why ?? "no message"} — left out`);

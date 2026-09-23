@@ -1,13 +1,19 @@
-// Read today's rows off Slack's Activity feed in the browser — who is asking
-// for something and why, never what they wrote.
+// Read the rows off Slack's Activity feed in the browser — who is asking for
+// something and why, never what they wrote.
 //
-//   bun run fetch-activity                      # -> data/activity/<run>-rows.json
+//   bun run fetch-activity [--limit 50]         # -> data/activity/<run>-rows.json
 //   bun run fetch-activity --from <html rows>   # read that markup again instead
+//
+// Everything still on the feed is wanted, whenever it arrived: clearing a
+// notification is what takes it off, so what remains is what is still owed.
+// The limit bounds how far back a run reads, and a run that reaches it says so,
+// so the rest can be collected once the first of them are cleared.
 //
 // A run also writes the markup it read, beside the rows it read from it, so a
 // change to the parsing can be tried against the same feed rather than against
 // whatever Slack shows next. `--from` does exactly that: it needs the browser
-// as a DOM to put the markup back into, and touches no Slack.
+// as a DOM to put the markup back into, and touches no Slack. A live run reads
+// its rows the same way, from the markup it gathered, so the two cannot differ.
 
 import { attach, type Page } from "./cdp.ts";
 import { ACTIVITY } from "./paths.ts";
@@ -17,78 +23,106 @@ import { HtmlRows, type Notification, Notifications } from "./domain/activity-no
 const script = await Bun.file(new URL("./page/activity.js", import.meta.url)).text();
 const call = (fn: string) => `JSON.stringify(window.__activity.${fn})`;
 
-/** The feed dates a row by rendering it, and only today's rows carry a time of
- *  day: a clock time, or something relative for the last hour or so. Every
- *  other day reads "Yesterday", a weekday, or a date, and which of those it is
- *  never has to be worked out — it is enough that it is not today. */
-const TODAY =
-  /^(?:\d{1,2}[:.]\d{2}(?:\s?[ap]\.?m\.?)?|now|just now|\d+\s*(?:s|m|h|secs?|mins?|hrs?|seconds?|minutes?|hours?)\.?)$/i;
+/** How many rows a run takes unless told otherwise. */
+const LIMIT = 50;
 
-const from = process.argv.indexOf("--from") + 1;
-const htmlPath = from > 0 ? process.argv[from] : undefined;
-if (from > 0 && !htmlPath) throw new Error("--from wants the path of a file of html rows");
+const arg = (flag: string) => {
+  const at = process.argv.indexOf(flag);
+  if (at === -1) return undefined;
+  const value = process.argv[at + 1];
+  if (!value) throw new Error(`${flag} wants a value`);
+  return value;
+};
 
-let page: Page;
+const htmlPath = arg("--from");
+const given = arg("--limit");
+const limit = given === undefined ? LIMIT : Number(given);
+if (!Number.isInteger(limit) || limit < 1) throw new Error(`--limit wants a whole number of rows, not ${given}`);
+
+/** Scroll the feed from the top, keeping each row's markup by its key, until
+ *  there are more rows than the limit or the feed stops drawing new ones. The
+ *  list is virtualized — rows scrolled past leave the DOM — so a row is kept
+ *  the first time it is drawn, in the order the feed draws them. One row past
+ *  the limit is what tells a feed that was cut short from one that ended. */
+async function sweep(page: Page): Promise<{ at: string; html: string[]; more: boolean }> {
+  const found = new Map<string, string>();
+  let at = "";
+  let patience = 4;
+  await page.evaluate(call("top()"));
+  await new Promise((r) => setTimeout(r, 700));
+  for (let round = 0; round < 200 && patience > 0 && found.size <= limit; round++) {
+    const drawn = (await page.evaluate(call("html()"))) as { at: string; rows: { key: string | null; html: string }[] };
+    at ||= drawn.at;
+    const before = found.size;
+    for (const row of drawn.rows) {
+      // A row with no key is kept under its markup, so it is reported by the
+      // parse rather than dropped here.
+      const key = row.key ?? row.html;
+      if (!found.has(key)) found.set(key, row.html);
+    }
+    const { end } = (await page.evaluate(call("scroll()"))) as { end: boolean };
+    patience = found.size > before ? 4 : patience - 1;
+    if (end) patience = Math.min(patience, 1);
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  await page.evaluate(call("top()"));
+  const html = [...found.values()];
+  return { at, html: html.slice(0, limit), more: html.length > limit };
+}
+
 let raw: HtmlRows;
-
 if (htmlPath) {
   raw = check(HtmlRows, await Bun.file(htmlPath).json(), htmlPath);
-  page = await attach.open("about:blank");
-  await page.evaluate(script);
-  const put = (await page.evaluate(
-    call(`restore(${JSON.stringify(raw.html.join("\n"))})`),
-  )) as { rows: number };
-  if (put.rows !== raw.html.length) {
-    page.close();
-    throw new Error(`${raw.html.length} rows in the file, ${put.rows} back in the page`);
-  }
 } else {
   const team = Bun.env.SLACK_TEAM;
   if (!team) throw new Error("SLACK_TEAM is not set — see .env in the README");
-  page = await attach((url) => url.includes(`/client/${team}/activity-inbox`));
-  await page.evaluate(script);
-  raw = check(HtmlRows, await page.evaluate(call("html()")), "what the feed gave");
-  if (!raw.html.length) {
-    page.close();
-    throw new Error("no rows in that tab — open Slack's Activity feed in it");
-  }
+  const feed = await attach((url) => url.includes(`/client/${team}/activity-inbox`));
+  await feed.evaluate(script);
+  const swept = await sweep(feed);
+  feed.close();
+  if (!swept.html.length) throw new Error("no rows in that tab — open Slack's Activity feed in it");
+  raw = check(HtmlRows, { at: swept.at, limit, more: swept.more, html: swept.html }, "what the feed gave");
 }
 
+// Read in a page of our own: the markup is put back into a blank page and read
+// there, which is the same for a live run and a replay.
+const page = await attach.open("about:blank");
+await page.evaluate(script);
+const put = (await page.evaluate(call(`restore(${JSON.stringify(raw.html.join("\n"))})`))) as { rows: number };
+if (put.rows !== raw.html.length) {
+  page.close();
+  throw new Error(`${raw.html.length} rows in the markup, ${put.rows} back in the page`);
+}
 const read = (await page.evaluate(call("read()"))) as { rows: Notification[] };
 page.close();
-
-// The feed runs newest first, so today ends at the first row not stamped with a
-// time of day. Nothing is scrolled: the rows already rendered reach back several
-// days, and only today's are wanted.
-const older = read.rows.findIndex((r) => !r.stamp || !TODAY.test(r.stamp));
-const today = older === -1 ? read.rows : read.rows.slice(0, older);
 
 // A run is named after the moment it read, so parsing the same markup again
 // rewrites what was made from it — a change to the parsing shows as a diff.
 const run = raw.at.replace(/[:.]/g, "-").slice(0, 19);
 const local = new Date(raw.at);
 const date = `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, "0")}-${String(local.getDate()).padStart(2, "0")}`;
-const notifications = check(Notifications, { date, at: raw.at, rows: today }, "what the rows parsed to");
+const notifications = check(
+  Notifications,
+  { date, at: raw.at, limit: raw.limit, more: raw.more, rows: read.rows },
+  "what the rows parsed to",
+);
 await Bun.write(`${ACTIVITY}/${run}-rows.json`, JSON.stringify(notifications, null, 2) + "\n");
 if (!htmlPath) {
   await Bun.write(`${ACTIVITY}/${run}-html-rows.json`, JSON.stringify(raw, null, 2) + "\n");
 }
 
-console.log(`${today.length} rows from today, of ${read.rows.length} rendered -> ${ACTIVITY}/${run}-rows.json`);
-// Which stamp ended the day, so a form of stamp nothing here knows cannot
-// quietly cut the day short — a row stamped "54 mins" once emptied it.
-if (older === -1) {
-  console.log("  every rendered row is today's, so there may be more the feed has not drawn");
-} else {
-  console.log(`  stopped at a row stamped "${read.rows[older]!.stamp}", which is not a time of day`);
+const rows = read.rows;
+console.log(`${rows.length} rows -> ${ACTIVITY}/${run}-rows.json`);
+if (notifications.more) {
+  console.log(`  ! the feed has more than ${raw.limit} rows — clear some and run again for the rest`);
 }
-for (const row of today) {
+for (const row of rows) {
   const what = row.error ?? `${row.reason ?? `unknown type ${row.type}`}`;
   console.log(`  ${row.stamp}  ${what}  ${row.conversation?.name ?? row.conversation?.id ?? "-"}  ${row.sender?.label ?? "-"}`);
 }
-const unknown = today.filter((r) => !r.error && !r.reason);
-const senderless = today.filter((r) => r.sender && !r.sender.id);
-const broken = today.filter((r) => r.error);
+const unknown = rows.filter((r) => !r.error && !r.reason);
+const senderless = rows.filter((r) => r.sender && !r.sender.id);
+const broken = rows.filter((r) => r.error);
 if (broken.length) console.log(`  ${broken.length} rows did not parse — the capture is beside the rows`);
 if (unknown.length) console.log(`  ${unknown.length} rows carry a type nothing maps: ${[...new Set(unknown.map((r) => r.type))].join(", ")}`);
 if (senderless.length) console.log(`  ${senderless.length} rows name no sender id, so the actor can only come from the message itself`);

@@ -1,14 +1,14 @@
 ---
 name: collect-notifications
-description: Read today's rows off the Slack Activity feed, give each one the message it points at, and build the run the action item triage app reads.
+description: Read the rows on the Slack Activity feed, give each one the message it points at, and build the run the action item triage app reads.
 model: sonnet
 effort: medium
 ---
 
-# Collect today's notifications
+# Collect the notifications
 
-Read the day's Activity feed and leave behind the run the action item triage
-app reads: today's rows, each with the message it is about. The scripts do the
+Read the Activity feed and leave behind the run the action item triage
+app reads: the feed's rows, each with the message it is about. The scripts do the
 reading, the joining and the building; you make the Slack calls they ask for,
 because a script cannot.
 
@@ -20,8 +20,8 @@ open. Check it with `curl -s $SLACK_CDP/json/version`, never with `pgrep`.
 
 ## The loop
 
-1. `bun run fetch-activity` — reads the rows the feed has drawn and keeps
-   today's. It writes the markup beside them, so nothing here has to be got
+1. `bun run fetch-activity` — scrolls the feed and reads its rows, up to 50
+   unless the run was asked for another `--limit`. It writes the markup beside them, so nothing here has to be got
    right first time.
 2. `bun run resolve-notifications` — finds the message each row is about.
    It prints a line per row with the message it found.

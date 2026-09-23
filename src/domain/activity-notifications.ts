@@ -46,12 +46,20 @@ export const Notification = z.object({
   emoji: z.record(z.string(), z.string()).optional(),
 });
 
+/** How far a run read the feed: the most rows it would take, and whether the
+ *  feed had more than that. Absent on runs from before there was a limit. */
+const Sweep = z.object({
+  limit: z.number().int().positive().optional(),
+  more: z.boolean().default(false),
+});
+
 /** A day's notifications: which day they are from, and the moment they were
  *  read. Which feed they came from is configured, so it is an input and not
  *  recorded here. */
 export const Notifications = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "not a date"),
   at: z.string(),
+  ...Sweep.shape,
   rows: z.array(Notification),
 });
 
@@ -59,6 +67,7 @@ export const Notifications = z.object({
  *  raw input, and parsing it again is how a change to the parsing is tried. */
 export const HtmlRows = z.object({
   at: z.string(),
+  ...Sweep.shape,
   html: z.array(z.string()),
 });
 
@@ -77,6 +86,7 @@ export const Resolved = Notification.extend({
 export const ResolvedNotifications = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "not a date"),
   at: z.string(),
+  ...Sweep.shape,
   rows: z.array(Resolved),
 });
 

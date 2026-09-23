@@ -3,7 +3,8 @@
 // and its functions are called afterwards:
 //
 //   JSON.stringify(__activity.read())  -> { rows: [{…}] }
-//   JSON.stringify(__activity.html())  -> { at, html: ["<div…>", …] }
+//   JSON.stringify(__activity.html())  -> { at, rows: [{ key, html }] }
+//   JSON.stringify(__activity.scroll()) -> { end }
 //
 // It reads why a row is in the feed and whom it names, never the message text —
 // that is what the MCP answers. `capture()` hands back each row's markup so the
@@ -120,12 +121,36 @@
       return { rows };
     },
 
-    /** Every row's markup, which is what a reading is made from. */
+    /** Every row's markup, which is what a reading is made from. The feed is a
+     *  virtualized list, so this is only the rows drawn right now, each with
+     *  its key; a sweep gathers them across scrolls. */
     html() {
       return {
         at: new Date().toISOString(),
-        html: [...document.querySelectorAll(ROW)].map((r) => r.outerHTML),
+        rows: [...document.querySelectorAll(ROW)].map((r) => {
+          const owner = r.querySelector("[aria-owns]");
+          return { key: owner ? owner.getAttribute("aria-owns") : null, html: r.outerHTML };
+        }),
       };
+    },
+
+    /** Move the feed down by most of a screen, so the rows below are drawn.
+     *  `end` says the feed was already at its bottom before this scroll. */
+    scroll() {
+      const row = document.querySelector(ROW);
+      const feed = row ? row.closest('[data-qa="slack_kit_scrollbar"]') : null;
+      if (!feed) return { end: true };
+      const end = feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 4;
+      feed.scrollTop += Math.floor(feed.clientHeight * 0.8);
+      return { end };
+    },
+
+    /** Back to the newest row, where Slack keeps the feed. */
+    top() {
+      const row = document.querySelector(ROW);
+      const feed = row ? row.closest('[data-qa="slack_kit_scrollbar"]') : null;
+      if (feed) feed.scrollTop = 0;
+      return { top: true };
     },
 
     /** Put that markup back into a blank page, so read() has rows to read. */

@@ -20,10 +20,10 @@ Seeding the workspace's own emoji — the ones Slack has no glyph for.
 bun run fetch-emoji         # the Customize page in the browser -> data/emoji.json
 ```
 
-Reading today off the Activity feed, and joining each row to its message.
+Reading the Activity feed, and joining each row to its message.
 
 ```sh
-bun run fetch-activity                      # -> data/activity/<run>-rows.json, and the markup
+bun run fetch-activity [--limit 50]         # -> data/activity/<run>-rows.json, and the markup
 bun run fetch-activity --from <html rows>   # read that markup again, with no Slack
 bun run resolve-notifications               # -> <run>-notifications.json, and the reads still wanted
 … | bun run add-messages <conversation>     # one read's result -> data/messages.{jsonl,json}
@@ -234,19 +234,24 @@ means, though, changes with the type, and none of them dates the row:
 - a **DM**, a **channel post** and an **app bundle** carry no ts at all, since
   their key names a conversation rather than a message
 
-What does date a row is the feed's own rendering of it, and today's rows are the
-ones rendered as a time of day: a clock time, or something relative like
-"54 mins" for the last hour or so. Every other day reads "Yesterday", a weekday
-or a date. That asymmetry is what makes the reading cheap: the feed runs newest
-first, so it stops at the first row not stamped with a time, and which day that
-row belongs to never has to be worked out. Yesterday is not where the older rows
-begin — an untouched notification can sit there for weeks.
+Everything still on the feed is read, whenever it arrived. Clearing a
+notification is what takes it off, so what remains is what is still owed — an
+untouched notification can sit there for weeks, and it belongs on the board as
+much as one from this morning.
 
-A run reports the stamp that ended the day, because a form of stamp nothing
-knows about would otherwise cut the day short in silence: the relative ones did
-exactly that, and a reading of no rows looks like a quiet day rather than a bug.
+What bounds a run is a number of rows, `--limit`, 50 unless given, rather than
+an age: the feed dates a row only by rendering it — a clock time, "54 mins",
+"Yesterday", a weekday, "September 17th" — and a count needs nothing but each
+row's key. A run that reaches the limit says so, in its report and in the run's
+warnings, so the rest can be collected once the first of them are cleared.
 
-Thirty rows render without scrolling, which today reached back four weeks.
+The feed is a virtualized list: about ten rows are drawn at a time, and a row
+scrolled past leaves the DOM. So a run scrolls it from the top, keeping each
+row's markup the first time it is drawn, until it has one row more than the
+limit or the feed stops drawing new ones. It then reads the rows from that
+markup in a blank page — the same reading `--from` makes, so a live run and a
+replay cannot differ. Slack draws an older stamp twice, wide and narrow, and
+hides one with its stylesheet; read back without it, the wide one is taken.
 
 The sender's picture is the one in the row's avatar slot; every other image in a
 row belongs to somebody else, an emoji or a mention inside the text. A reminder
