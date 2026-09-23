@@ -44,6 +44,7 @@ export const Notification = z.object({
   preview: z.array(z.string()).optional(),
   icon: z.string().nullable().optional(),
   emoji: z.record(z.string(), z.string()).optional(),
+  groups: z.record(z.string(), z.string()).optional(),
 });
 
 /** How far a run read the feed: the most rows it would take, and whether the

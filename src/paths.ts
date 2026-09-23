@@ -35,3 +35,7 @@ export const DOMAINS = `${DATA}/domains.json`;
 /** The workspace's own emoji, name to image. Seeded from the Customize page,
  *  which is the only place the image URL exists. */
 export const EMOJI = `${DATA}/emoji.json`;
+
+/** The workspace's user groups, id to handle. Grown from the Activity feed's
+ *  markup, which names a group wherever a row mentions one. */
+export const GROUPS = `${DATA}/groups.json`;

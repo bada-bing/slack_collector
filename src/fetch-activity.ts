@@ -16,9 +16,10 @@
 // its rows the same way, from the markup it gathered, so the two cannot differ.
 
 import { attach, type Page } from "./cdp.ts";
-import { ACTIVITY } from "./paths.ts";
+import { ACTIVITY, GROUPS } from "./paths.ts";
 import { check } from "./check.ts";
 import { HtmlRows, type Notification, Notifications } from "./domain/activity-notifications.ts";
+import { UserGroups } from "./domain/user-group.ts";
 
 const script = await Bun.file(new URL("./page/activity.js", import.meta.url)).text();
 const call = (fn: string) => `JSON.stringify(window.__activity.${fn})`;
@@ -111,8 +112,27 @@ if (!htmlPath) {
   await Bun.write(`${ACTIVITY}/${run}-html-rows.json`, JSON.stringify(raw, null, 2) + "\n");
 }
 
+// A group is added the first time a row names it and kept after that: the
+// table is what every run has seen, so a group mentioned once stays known.
+const groups: UserGroups = (await Bun.file(GROUPS).exists())
+  ? check(UserGroups, await Bun.file(GROUPS).json(), GROUPS)
+  : {};
+const added: string[] = [];
+for (const row of read.rows) {
+  for (const [id, handle] of Object.entries(row.groups ?? {})) {
+    if (groups[id]) continue;
+    groups[id] = handle;
+    added.push(`${handle} (${id})`);
+  }
+}
+if (added.length) {
+  const sorted = Object.fromEntries(Object.entries(groups).sort(([a], [b]) => (a < b ? -1 : 1)));
+  await Bun.write(GROUPS, JSON.stringify(check(UserGroups, sorted, "the user groups"), null, 2) + "\n");
+}
+
 const rows = read.rows;
 console.log(`${rows.length} rows -> ${ACTIVITY}/${run}-rows.json`);
+if (added.length) console.log(`  ${added.length} user groups new to ${GROUPS}: ${added.join(", ")}`);
 if (notifications.more) {
   console.log(`  ! the feed has more than ${raw.limit} rows — clear some and run again for the rest`);
 }

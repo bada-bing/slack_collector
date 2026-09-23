@@ -107,6 +107,19 @@
           // Slack's own icon for the row, which classifies rows the key cannot:
           // a huddle notice draws `slack_kit_icon` and no picture at all.
           icon: icon ? icon.getAttribute("data-qa") : null,
+          // A group mention is drawn with its handle, under one of two
+          // attributes and sometimes only one, so both are read. The message
+          // read gives the id alone, which makes the feed the only source.
+          groups: Object.fromEntries([
+            ...[...r.querySelectorAll('[data-stringify-id^="S"][data-stringify-label]')].map((e) => [
+              e.getAttribute("data-stringify-id"),
+              e.getAttribute("data-stringify-label"),
+            ]),
+            ...[...r.querySelectorAll("[data-user-group-id]")].map((e) => [
+              e.getAttribute("data-user-group-id"),
+              text(e),
+            ]),
+          ].filter(([id, handle]) => id && handle && handle.startsWith("@"))),
           // Slack draws every emoji as an image whose alt carries its name, so
           // a row hands over name -> URL for free. It is the only source there
           // is: the search confirms a name exists and returns no URL, and the

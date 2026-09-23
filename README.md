@@ -72,6 +72,17 @@ ignores a query and offers nothing to type into, so one emoji cannot be asked
 for by name: the list is read whole, which is why `fetch-emoji` is a seed. The
 run then carries only the ones it used, not the workspace's several hundred.
 
+## User groups
+
+A group mention reaches a message as the id alone — `<!subteam^S0EXAMPLE>` —
+and a card wants the handle, `@team`. Slack lists groups nowhere the collector
+can read, but the Activity feed draws a mention with its handle, so every
+`fetch-activity` adds the groups its rows name to `data/groups.json`, the first
+time each is seen, and keeps them. The table is only as complete as the
+mentions the feed has shown, and replaying saved markup with `--from` grows it
+the same way. Two attributes carry a handle, and some groups appear under only
+one of them, so both are read.
+
 ## What the app is given
 
 The app reads a run: the items, and everything about them Slack does not report.
