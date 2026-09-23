@@ -53,7 +53,11 @@
       const rows = [...document.querySelectorAll(ROW)].map((r, index) => {
         const owner = r.querySelector("[aria-owns]");
         const raw = owner ? owner.getAttribute("aria-owns").replace(/^select-item-action-/, "") : null;
-        const stamp = text(r.querySelector('[class*="activity_row_content__timestamp"]'));
+        // Slack draws an older stamp twice, wide and narrow, and its stylesheet
+        // hides one. Markup read back without that stylesheet shows both, so
+        // the wide one is taken where there is one.
+        const at = r.querySelector('[class*="activity_row_content__timestamp"]');
+        const stamp = text((at && at.querySelector('[class*="timestamp_variant_wide"]')) || at);
         if (!raw) return { index, raw: null, stamp, error: "no key on the row" };
         const k = key(raw);
         if (!k) return { index, raw, stamp, error: "the key does not parse" };
