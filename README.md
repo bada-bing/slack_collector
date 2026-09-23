@@ -280,6 +280,11 @@ row needs read follows from what its key names:
 | a message and no thread | that message alone |
 | neither | the conversation, and take the message at the row's minute |
 
+Reminders are not collected. A reminder is set by me rather than wanted of me,
+and a reminded message that is a thread reply is out of a channel read's reach,
+so a reminder row gets no read and is left out of the run — counted in its
+warnings, so no row leaves the feed unaccounted for.
+
 A thread read returns the root and every reply, so it is a superset of reading
 any one of them: where a row wants a message that is another row's thread root,
 the thread read serves both and the second read is dropped. That comparison is
@@ -299,9 +304,7 @@ read that would close it. A session makes those reads, pipes each result into
   known they are checked against each other, which catches one read's result
   being piped in under another's id.
 - **A thread reply is not in channel history.** Bracketing its timestamp in a
-  conversation read comes back empty, and a reminder about a reply names no
-  thread — so searching for the text is the only way in, and the result carries
-  the thread, which can then be read.
+  conversation read comes back empty, which is why reminders are not collected.
 - **Two messages in one conversation in one minute** are reported rather than
   guessed between.
 - **A message's reactions come in two halves.** A message read tallies them —

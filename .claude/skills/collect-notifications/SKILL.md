@@ -24,7 +24,8 @@ open. Check it with `curl -s $SLACK_CDP/json/version`, never with `pgrep`.
    unless the run was asked for another `--limit`. It writes the markup beside them, so nothing here has to be got
    right first time.
 2. `bun run resolve-notifications` — finds the message each row is about.
-   It prints a line per row with the message it found.
+   It prints a line per row with the message it found. A reminder row is not
+   collected and gets no read.
    Where a message has not been read yet, it prints the Slack call that would
    fetch it, and the command to pipe the result into.
 3. Make those calls. They are Slack MCP calls, which is the part no script can

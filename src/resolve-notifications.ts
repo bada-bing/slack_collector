@@ -67,6 +67,10 @@ const carrying = (row: any, message: Message): Resolved => ({
 const rows: Resolved[] = day.rows.map((row: any): Resolved => {
   const conversation = row.conversation?.id;
   if (row.error) return { ...row, message: null, ref: null, why: "the row itself did not parse" };
+  // A reminder is set by me rather than wanted of me, so it is not collected.
+  // Asking for no read is the point: a reminded reply is out of a channel
+  // read's reach, and the row would otherwise be asked for on every pass.
+  if (row.reason === "reminder") return { ...row, message: null, ref: null, why: "a reminder, which is not collected" };
   if (!conversation) return { ...row, message: null, ref: null, why: "the row names no conversation" };
 
   const need = (): Resolved => {

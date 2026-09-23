@@ -171,7 +171,13 @@ function itemOf(rows: Resolved[]) {
 // all that is owed. Clearing some and running again brings in the rest.
 if (day.more) warnings.add(`the feed has more than ${day.limit} rows — cut short at the limit`);
 
+// Reminders are not collected, so they are counted rather than listed one by
+// one: what matters is that none of the feed's rows went unaccounted for.
+const reminders = day.rows.filter((row) => row.reason === "reminder").length;
+if (reminders) warnings.add(`${reminders} reminder${reminders === 1 ? "" : "s"} skipped — reminders are not collected`);
+
 const carried = day.rows.filter((row) => {
+  if (row.reason === "reminder") return false;
   if (!row.message || !row.ref) {
     warnings.add(`${row.raw}: ${row.why ?? "no message"} — left out`);
     return false;
