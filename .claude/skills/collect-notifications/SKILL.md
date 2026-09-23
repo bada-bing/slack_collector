@@ -32,7 +32,8 @@ open. Check it with `curl -s $SLACK_CDP/json/version`, never with `pgrep`.
    do — the scripts never touch Slack. Run each **exactly as printed** and pipe
    the result into the command that line names — `add-messages` for a
    conversation or a thread, `add-reactions` for who reacted — arguments and
-   all. A message read refuses a result whose own header names a different
+   all, `--for` included: it is how an answer with no messages is recorded
+   instead of asked for again. A message read refuses a result whose own header names a different
    conversation. Pass `response_format="detailed"`: concise prints neither
    timestamps nor user ids, and nothing can be keyed from it.
 4. `bun run resolve-notifications` again. Repeat until it reports no gaps,

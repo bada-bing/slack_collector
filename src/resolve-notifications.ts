@@ -12,7 +12,7 @@ import { HISTORY, incomplete } from "./exchange.ts";
 import { ResolvedNotifications, type Resolved } from "./domain/activity-notifications.ts";
 import { type Message, Messages } from "./domain/message.ts";
 import { Reactors } from "./domain/reaction.ts";
-import { ACTIVITY, MESSAGES, REACTIONS } from "./paths.ts";
+import { ACTIVITY, MESSAGES, REACTIONS, UNFOUND } from "./paths.ts";
 import { permalink } from "./permalink.ts";
 
 const given = process.argv[2];
@@ -26,6 +26,10 @@ const table = (await Bun.file(MESSAGES).exists())
   ? check(Messages, await Bun.file(MESSAGES).json(), MESSAGES)
   : {};
 const messages = Object.values(table);
+/** What a read came back empty for, by the target it was printed with. */
+const unfound: Record<string, string> = (await Bun.file(UNFOUND).exists())
+  ? await Bun.file(UNFOUND).json()
+  : {};
 const reactors = (await Bun.file(REACTIONS).exists())
   ? check(Reactors, await Bun.file(REACTIONS).json(), REACTIONS)
   : {};
@@ -40,6 +44,10 @@ type Need =
   | { read: "thread"; conversation: string; root: string }
   | { read: "message"; conversation: string; ts: string }
   | { read: "conversation"; conversation: string };
+
+/** What a read is made for, which is also how an empty answer is recorded. */
+const targetOf = (n: Need) =>
+  n.read === "thread" ? `${n.conversation}:${n.root}` : n.read === "message" ? `${n.conversation}:${n.ts}` : n.conversation;
 
 const needs: Need[] = [];
 const wants = (row: any, conversation: string): Need =>
@@ -75,6 +83,9 @@ const rows: Resolved[] = day.rows.map((row: any): Resolved => {
 
   const need = (): Resolved => {
     const want = wants(row, conversation);
+    if (unfound[targetOf(want)]) {
+      return { ...row, message: null, ref: null, why: `Slack returned nothing for its ${want.read}` };
+    }
     needs.push(want);
     return { ...row, message: null, ref: null, why: `its ${want.read} has not been read` };
   };
@@ -141,18 +152,18 @@ for (const need of needs) {
 
   if (need.read === "thread") {
     calls.add(
-      `slack_read_thread(channel_id="${need.conversation}", message_ts="${need.root}") | bun run add-messages ${need.conversation}`,
+      `slack_read_thread(channel_id="${need.conversation}", message_ts="${need.root}") | bun run add-messages ${need.conversation} --for ${targetOf(need)}`,
     );
   } else if (need.read === "conversation") {
     // The newest message is the one such a row leads with, so one is enough.
     calls.add(
-      `slack_read_channel(channel_id="${need.conversation}", limit=1) | bun run add-messages ${need.conversation}`,
+      `slack_read_channel(channel_id="${need.conversation}", limit=1) | bun run add-messages ${need.conversation} --for ${targetOf(need)}`,
     );
   } else if (threads.has(`${need.conversation}:${need.ts}`)) {
     covered++;
   } else {
     calls.add(
-      `slack_read_channel(channel_id="${need.conversation}", ${bracket(need.ts)}) | bun run add-messages ${need.conversation}`,
+      `slack_read_channel(channel_id="${need.conversation}", ${bracket(need.ts)}) | bun run add-messages ${need.conversation} --for ${targetOf(need)}`,
     );
   }
 }
@@ -164,7 +175,7 @@ for (const row of rows) {
   if (!row.message || !incomplete(table, row.message)) continue;
   const root = row.message.thread ?? row.message.ts;
   calls.add(
-    `slack_read_thread(channel_id="${row.message.conversation}", message_ts="${root}", limit=${HISTORY}) | bun run add-messages ${row.message.conversation}`,
+    `slack_read_thread(channel_id="${row.message.conversation}", message_ts="${root}", limit=${HISTORY}) | bun run add-messages ${row.message.conversation} --for ${row.message.conversation}:${root}`,
   );
 }
 

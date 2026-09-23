@@ -311,6 +311,10 @@ read that would close it. A session makes those reads, pipes each result into
   being piped in under another's id.
 - **A thread reply is not in channel history.** Bracketing its timestamp in a
   conversation read comes back empty, which is why reminders are not collected.
+- **An answer with no messages is a result too.** Every read is printed with a
+  `--for` naming what it is for, and `add-messages` records an empty answer
+  against it in `data/unfound.json`. Resolve then stops asking and names the
+  row, so a deleted message cannot keep the loop from ending.
 - **Two messages in one conversation in one minute** are reported rather than
   guessed between.
 - **A message's reactions come in two halves.** A message read tallies them —

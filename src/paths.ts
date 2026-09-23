@@ -23,6 +23,9 @@ export const MESSAGES_RAW = `${DATA}/messages-raw.txt`;
 export const MESSAGES_LOG = `${DATA}/messages.jsonl`;
 /** The log folded down: one entry per message, latest wins. */
 export const MESSAGES = `${DATA}/messages.json`;
+/** Reads that came back with no messages, by what they were made for, so a
+ *  message Slack will not return is asked for once rather than on every pass. */
+export const UNFOUND = `${DATA}/unfound.json`;
 /** Every reactions read, appended as it arrived. */
 export const REACTIONS_RAW = `${DATA}/reactions-raw.txt`;
 /** Who reacted to which message, one entry per message, latest read wins. */

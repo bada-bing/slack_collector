@@ -2,8 +2,13 @@
 // answer in prose, so a session makes the call and pipes the answer in; this
 // parses it, validates it and folds it into a table.
 //
-//   <slack_read_channel result> | bun run add-messages C0EXAMPLE
-//   <slack_read_thread result>  | bun run add-messages C0EXAMPLE
+//   <slack_read_channel result> | bun run add-messages C0EXAMPLE [--for <target>]
+//   <slack_read_thread result>  | bun run add-messages C0EXAMPLE [--for <target>]
+//
+// `--for` names what the read was made for, as resolve-notifications prints it.
+// An answer holding no messages is then recorded against it as found nothing —
+// a deleted message, or one in a conversation no longer readable — so it is not
+// asked for again.
 //
 // The conversation is always given, though a conversation read names its own:
 // a thread read names none, and where both are known the two are checked
@@ -38,7 +43,7 @@
 import { z } from "zod";
 import { check } from "./check.ts";
 import { Message, Messages } from "./domain/message.ts";
-import { MESSAGES, MESSAGES_LOG, MESSAGES_RAW } from "./paths.ts";
+import { MESSAGES, MESSAGES_LOG, MESSAGES_RAW, UNFOUND } from "./paths.ts";
 
 /** Who wrote it: a display name, an address when they have one, the id, and the
  *  workspace a guest belongs to. Slackbot has neither address nor workspace. */
@@ -141,6 +146,13 @@ if (!conversation || !/^[CDG][A-Z0-9]+$/.test(conversation)) {
   process.exit(2);
 }
 
+const forAt = process.argv.indexOf("--for");
+const target = forAt === -1 ? undefined : process.argv[forAt + 1];
+if (forAt !== -1 && !target) {
+  console.error("--for wants the target resolve-notifications printed");
+  process.exit(2);
+}
+
 const incoming = await Bun.stdin.text();
 if (!incoming.trim()) {
   console.error("nothing on stdin — pipe a Slack answer in");
@@ -151,13 +163,29 @@ const raw = fromThread(incoming, conversation).length
   ? fromThread(incoming, conversation)
   : fromChannel(incoming, conversation);
 
+const append = async (path: string, text: string) => {
+  const file = Bun.file(path);
+  await Bun.write(path, ((await file.exists()) ? await file.text() : "") + text);
+};
+const stamp = new Date().toISOString();
+
+/** A conversation's header with nothing after it, or Slack saying so in words. */
+const empty = (answer: string) =>
+  /no messages/i.test(answer) ||
+  /^Channel:[ \t]*.+?\([CDG][A-Z0-9]+\)[ \t]*$/m.test(answer) && !/^=== Message from /m.test(answer);
+
 if (!raw.length) {
-  if (/no messages/i.test(incoming)) {
-    console.log("that answer held no messages — nothing collected.");
-    console.log("A read bracketing a known timestamp that comes back empty means the");
-    console.log("message is a thread reply, which channel history does not carry. Search");
-    console.log("for its text instead: the result names the message and its thread, and");
-    console.log("that thread can then be read.");
+  if (empty(incoming)) {
+    await append(MESSAGES_RAW, `\n=== collected ${stamp} ===\n${incoming}`);
+    if (!target) {
+      console.log("that answer held no messages — nothing collected, and without --for");
+      console.log("nothing records that the read was made");
+      process.exit(0);
+    }
+    const unfound = (await Bun.file(UNFOUND).exists()) ? await Bun.file(UNFOUND).json() : {};
+    unfound[target] = stamp;
+    await Bun.write(UNFOUND, JSON.stringify(unfound, null, 2) + "\n");
+    console.log(`that answer held no messages — ${target} recorded as found nothing -> ${UNFOUND}`);
     process.exit(0);
   }
   console.error("that answer matches neither shape this reads, so nothing was written.");
@@ -167,11 +195,6 @@ if (!raw.length) {
 }
 
 const messages = check(z.array(Message), raw, "that answer");
-const stamp = new Date().toISOString();
-const append = async (path: string, text: string) => {
-  const file = Bun.file(path);
-  await Bun.write(path, ((await file.exists()) ? await file.text() : "") + text);
-};
 
 await append(MESSAGES_RAW, `\n=== collected ${stamp} ===\n${incoming}`);
 await append(MESSAGES_LOG, messages.map((m) => JSON.stringify(m)).join("\n") + "\n");
