@@ -157,25 +157,52 @@ function asMessage(m: Message) {
 /** Several notifications about the same message are one item, the leading one
  *  first — which is the feed's own order, newest first. What surrounds the
  *  message is not collected yet, so the exchange is left empty. */
+/** A message with the thread it sits in. */
+function aroundOf(lead: Resolved) {
+  const around = exchangeOf(messages, lead.message!);
+  return {
+    message: asMessage(lead.message!),
+    exchange: {
+      reply_count: around.reply_count,
+      last_activity: around.last_activity,
+      history: around.history.map(asMessage),
+      ...(around.in_reply_to ? { in_reply_to: asMessage(around.in_reply_to) } : {}),
+    },
+  };
+}
+
+/** An invitation as the event it is. The message at its ts is my own "has
+ *  joined the channel", which nobody wrote, so the card would otherwise show me
+ *  inviting myself: it states the invitation instead and attributes it to
+ *  whoever invited, as Slack's own row does, and Slackbot where the row names
+ *  nobody. There is no exchange to place it in. */
+function invitationOf(lead: Resolved, conversation: ReturnType<typeof conversationOf>) {
+  const channel = `<#${conversation.id}|${conversation.name}>`;
+  const inviter = lead.sender?.id ? person(lead.sender.id, lead.sender.label, lead.sender.avatar) : null;
+  const message = {
+    ts: lead.message!.ts,
+    text: inviter ? `<@${inviter.id}|${inviter.display}> invited you to ${channel}` : `You were added to ${channel}`,
+    author: inviter ?? person("USLACKBOT", "Slackbot"),
+    reactions: [],
+  };
+  return { message, exchange: { reply_count: 0, last_activity: lead.message!.ts, history: [] } };
+}
+
 function itemOf(rows: Resolved[]) {
   const lead = rows[0]!;
-  const message = asMessage(lead.message!);
-  const around = exchangeOf(messages, lead.message!);
+  const conversation = conversationOf(lead);
+  const { message, exchange } =
+    lead.reason === "channel.invitation" ? invitationOf(lead, conversation) : aroundOf(lead);
   return {
     id: `${lead.message!.conversation}:${lead.message!.ts}`,
     content: { message },
     context: {
       location: {
-        conversation: conversationOf(lead),
+        conversation,
         thread: lead.message!.thread === lead.message!.ts ? null : lead.message!.thread,
       },
       reasons: rows.map(reasonOf),
-      exchange: {
-        reply_count: around.reply_count,
-        last_activity: around.last_activity,
-        history: around.history.map(asMessage),
-        ...(around.in_reply_to ? { in_reply_to: asMessage(around.in_reply_to) } : {}),
-      },
+      exchange,
     },
     meta: { ref: lead.ref! },
     proposals: PROPOSALS,

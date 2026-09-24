@@ -95,6 +95,12 @@ a reason each, the leading one first. A notification whose message has not been
 read yet is left out and said so in the run's warnings, rather than emitted half
 built.
 
+An invitation is the exception, since no one wrote its message: the message at
+its timestamp is my own "has joined the channel". The item states the event
+instead — "@someone invited you to #channel" — attributed to whoever invited,
+or to Slackbot where the Activity feed names nobody, and with no thread around
+it.
+
 Every user id met along the way — a message's author, a row's sender, whoever
 reacted — is looked up in the index at this point and nowhere earlier. The reads
 already name people, so what the index adds is the picture. That is also why
