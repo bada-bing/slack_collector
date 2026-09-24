@@ -16,9 +16,10 @@ import { ResolvedNotifications, type Resolved } from "./domain/activity-notifica
 import { Conversations } from "./domain/conversation.ts";
 import { Emoji } from "./domain/emoji.ts";
 import { Reactors } from "./domain/reaction.ts";
+import { UserGroups } from "./domain/user-group.ts";
 import { Users } from "./domain/user.ts";
 import { Messages, type Message } from "./domain/message.ts";
-import { ACTIVITY, CONVERSATIONS, EMOJI, MESSAGES, REACTIONS, UNLISTED, USERS } from "./paths.ts";
+import { ACTIVITY, CONVERSATIONS, EMOJI, GROUPS, MESSAGES, REACTIONS, UNLISTED, USERS } from "./paths.ts";
 
 /** The app's contract, which owns the shape and the validator. Absolute, since
  *  it lives in another repository. */
@@ -61,6 +62,7 @@ const listed = await table(USERS, Users);
 const unlisted = await table(UNLISTED, Users);
 const reactors = await table(REACTIONS, Reactors);
 const emoji = await table(EMOJI, Emoji);
+const groups = await table(GROUPS, UserGroups);
 const messages = await table(MESSAGES, Messages);
 const conversations = await table(CONVERSATIONS, Conversations);
 
@@ -150,10 +152,26 @@ function reasonOf(row: Resolved) {
 
 /** One message in the shape the app draws it, whether it is the one the
  *  notification is about or one of those around it. */
+/** A user group mention reaches a message as the id alone, where a user
+ *  mention carries its name, so the group's handle is filled in from the
+ *  groups the Activity feed has named. One the feed never named is left as it
+ *  is, and reported. */
+function labelled(text: string): string {
+  return text.replace(/<!subteam\^(S[A-Z0-9]+)(\|[^>]*)?>/g, (whole, id: string, label?: string) => {
+    if (label) return whole;
+    const handle = groups[id];
+    if (!handle) {
+      warnings.add(`no label for user group ${id} — left as its id`);
+      return whole;
+    }
+    return `<!subteam^${id}|${handle}>`;
+  });
+}
+
 function asMessage(m: Message) {
   return {
     ts: m.ts,
-    text: substitute(m.text, unknown),
+    text: labelled(substitute(m.text, unknown)),
     author: person(m.author.id, m.author.display),
     reactions: reactionsOf(`${m.conversation}:${m.ts}`, m),
   };

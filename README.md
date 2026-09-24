@@ -83,6 +83,10 @@ mentions the feed has shown, and replaying saved markup with `--from` grows it
 the same way. Two attributes carry a handle, and some groups appear under only
 one of them, so both are read.
 
+`build-action-triage-input` fills each mention's handle in from the table, as
+`<!subteam^S…|@handle>`. A group the table does not hold yet is left as its id,
+and the run's warnings name it.
+
 ## What the app is given
 
 The app reads a run: the items, and everything about them Slack does not report.
