@@ -14,6 +14,7 @@ import { type Message, Messages } from "./domain/message.ts";
 import { Reactors } from "./domain/reaction.ts";
 import { ACTIVITY, MESSAGES, READS, REACTIONS, UNFOUND } from "./paths.ts";
 import { permalink } from "./permalink.ts";
+import { covers, momentOf } from "./stamp.ts";
 
 const given = process.argv[2];
 const path =
@@ -64,10 +65,6 @@ const wants = (row: any, conversation: string): Need =>
       ? { read: "message", conversation, ts: row.ts }
       : { read: "conversation", conversation };
 
-/** A stamp that names a minute. The feed writes the last hour or so relatively
- *  instead, and that names none. */
-const CLOCK = /^\d{1,2}[:.]\d{2}(?:\s?[ap]\.?m\.?)?$/i;
-
 /** The clock time a message was written, as the feed would stamp it. */
 const minuteOf = (m: Message) => m.at.slice(11, 16);
 const dayOf = (m: Message) => m.at.slice(0, 10);
@@ -109,37 +106,40 @@ const rows: Resolved[] = day.rows.map((row: any): Resolved => {
     return known ? carrying(row, known) : need();
   }
 
+  // What is held can predate the row: a thread or a conversation read on an
+  // earlier run knows nothing of what put the row back on the feed. So the
+  // newest message held counts only where it is as new as the row's stamp, or
+  // where it was read after the feed was and nothing newer can be had.
+  const current = (m: Message, target: string) => covers(m, row.stamp, day) || readSince(target);
+
   // A thread row that names no message is about the thread's latest reply —
   // which is why the feed stamps it with that reply's time — so the thread's
-  // own order finds it, and no stamp has to be read.
+  // own order finds it.
   if (row.thread_ts) {
     const replies = messages
       .filter((m) => m.conversation === conversation && m.thread === row.thread_ts)
       .sort((a, b) => Number(a.ts) - Number(b.ts));
     const latest = replies.at(-1);
-    if (latest) return carrying(row, latest);
+    if (latest && current(latest, `${conversation}:${row.thread_ts}`)) return carrying(row, latest);
   } else {
     // A row naming no message at all — a DM, an app's DM, a channel post —
     // leads with the conversation's newest message. A clock stamp names the
-    // minute of it, which picks it out of what is held; any other stamp names
-    // no minute, so the newest message held for the conversation is taken, and
-    // the read below is what brings one in when none is. Once that read has
-    // been made, the newest message is taken whatever its minute: the
-    // conversation has moved on since the feed was read.
+    // minute of it, which picks it out of what is held; otherwise the newest
+    // message held is taken, once it is known to be current.
     // A thread's root sits in the conversation too; its replies do not.
     const own = messages
       .filter((m) => m.conversation === conversation && (!m.thread || m.thread === m.ts))
       .sort((a, b) => Number(a.ts) - Number(b.ts));
-    const clock = CLOCK.test(row.stamp ?? "");
-    if (clock) {
-      const candidates = own.filter((m) => dayOf(m) === day.date && minuteOf(m) === row.stamp);
+    const moment = momentOf(row.stamp, day);
+    if (moment && "minute" in moment && moment.minute) {
+      const candidates = own.filter((m) => dayOf(m) === moment.day && minuteOf(m) === moment.minute);
       if (candidates.length === 1) return carrying(row, candidates[0]!);
       if (candidates.length > 1) {
         return { ...row, message: null, ref: null, why: `${candidates.length} messages at ${row.stamp}` };
       }
     }
     const newest = own.at(-1);
-    if (newest && (!clock || readSince(conversation))) return carrying(row, newest);
+    if (newest && current(newest, conversation)) return carrying(row, newest);
   }
 
   return need();

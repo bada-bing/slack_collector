@@ -282,9 +282,17 @@ row needs read follows from what its key names:
 
 A row that names only its conversation — a DM, an app's DM, a channel post — is
 Slack saying the conversation has something new, so it leads with the newest
-message there. A clock stamp picks that message out by its minute; any other
-stamp names no minute, and the newest message held is taken, or read with a
-channel read of one message when none is.
+message there. A clock stamp picks that message out by its minute; otherwise
+the newest message held is taken, or read with a channel read of one message.
+
+What is held can predate the row. A thread or a conversation read on an earlier
+run knows nothing of what put the row back on the feed, so the newest message
+held counts only where it is at least as new as the row's stamp. A stamp says
+that only as far as it goes: "25 mins" names a moment, a clock time a minute,
+and "Yesterday", a weekday or a date only a day — so a message from that same
+day cannot be told apart from an earlier one, and the row is read again. That
+costs a read per such row per run, and is the price of a card that is never
+silently out of date.
 
 Reminders are not collected. A reminder is set by me rather than wanted of me,
 and a reminded message that is a thread reply is out of a channel read's reach,
@@ -327,9 +335,6 @@ read that would close it. A session makes those reads, pipes each result into
   Who reacted is a call per message, so it is asked for only where a card draws
   their faces, which is a reaction row: its own row names just the first of
   them.
-- **A row stamped relatively** — "55 mins", for the last hour — names no minute
-  to match, so a row that needs one is reported rather than guessed at. The next
-  run stamps that same row with a clock time and resolves it.
 
 ## Parsing Slack's answers
 
