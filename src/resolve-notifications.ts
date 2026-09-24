@@ -12,7 +12,7 @@ import { HISTORY, incomplete } from "./exchange.ts";
 import { ResolvedNotifications, type Resolved } from "./domain/activity-notifications.ts";
 import { type Message, Messages } from "./domain/message.ts";
 import { Reactors } from "./domain/reaction.ts";
-import { ACTIVITY, MESSAGES, REACTIONS, UNFOUND } from "./paths.ts";
+import { ACTIVITY, MESSAGES, READS, REACTIONS, UNFOUND } from "./paths.ts";
 import { permalink } from "./permalink.ts";
 
 const given = process.argv[2];
@@ -30,6 +30,13 @@ const messages = Object.values(table);
 const unfound: Record<string, string> = (await Bun.file(UNFOUND).exists())
   ? await Bun.file(UNFOUND).json()
   : {};
+/** When each read was last made, by the same target. */
+const reads: Record<string, string> = (await Bun.file(READS).exists())
+  ? await Bun.file(READS).json()
+  : {};
+/** Whether a read was made after the feed was, which is as fresh as this run
+ *  can have it: asking again would bring back the same answer. */
+const readSince = (target: string) => (reads[target] ?? "") >= day.at;
 const reactors = (await Bun.file(REACTIONS).exists())
   ? check(Reactors, await Bun.file(REACTIONS).json(), REACTIONS)
   : {};
@@ -86,6 +93,9 @@ const rows: Resolved[] = day.rows.map((row: any): Resolved => {
     if (unfound[targetOf(want)]) {
       return { ...row, message: null, ref: null, why: `Slack returned nothing for its ${want.read}` };
     }
+    if (readSince(targetOf(want))) {
+      return { ...row, message: null, ref: null, why: `its ${want.read} was read and holds nothing for it` };
+    }
     needs.push(want);
     return { ...row, message: null, ref: null, why: `its ${want.read} has not been read` };
   };
@@ -113,19 +123,23 @@ const rows: Resolved[] = day.rows.map((row: any): Resolved => {
     // leads with the conversation's newest message. A clock stamp names the
     // minute of it, which picks it out of what is held; any other stamp names
     // no minute, so the newest message held for the conversation is taken, and
-    // the read below is what brings one in when none is.
+    // the read below is what brings one in when none is. Once that read has
+    // been made, the newest message is taken whatever its minute: the
+    // conversation has moved on since the feed was read.
     // A thread's root sits in the conversation too; its replies do not.
-    const own = messages.filter((m) => m.conversation === conversation && (!m.thread || m.thread === m.ts));
-    if (CLOCK.test(row.stamp ?? "")) {
+    const own = messages
+      .filter((m) => m.conversation === conversation && (!m.thread || m.thread === m.ts))
+      .sort((a, b) => Number(a.ts) - Number(b.ts));
+    const clock = CLOCK.test(row.stamp ?? "");
+    if (clock) {
       const candidates = own.filter((m) => dayOf(m) === day.date && minuteOf(m) === row.stamp);
       if (candidates.length === 1) return carrying(row, candidates[0]!);
       if (candidates.length > 1) {
         return { ...row, message: null, ref: null, why: `${candidates.length} messages at ${row.stamp}` };
       }
-    } else {
-      const newest = own.sort((a, b) => Number(a.ts) - Number(b.ts)).at(-1);
-      if (newest) return carrying(row, newest);
     }
+    const newest = own.at(-1);
+    if (newest && (!clock || readSince(conversation))) return carrying(row, newest);
   }
 
   return need();

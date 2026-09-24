@@ -43,7 +43,7 @@
 import { z } from "zod";
 import { check } from "./check.ts";
 import { Message, Messages } from "./domain/message.ts";
-import { MESSAGES, MESSAGES_LOG, MESSAGES_RAW, UNFOUND } from "./paths.ts";
+import { MESSAGES, MESSAGES_LOG, MESSAGES_RAW, READS, UNFOUND } from "./paths.ts";
 
 /** Who wrote it: a display name, an address when they have one, the id, and the
  *  workspace a guest belongs to. Slackbot has neither address nor workspace. */
@@ -169,6 +169,15 @@ const append = async (path: string, text: string) => {
 };
 const stamp = new Date().toISOString();
 
+/** Say that the read was made, whatever it brought back, so resolve does not
+ *  ask for it again in the same run. */
+async function made() {
+  if (!target) return;
+  const reads = (await Bun.file(READS).exists()) ? await Bun.file(READS).json() : {};
+  reads[target] = stamp;
+  await Bun.write(READS, JSON.stringify(reads, null, 2) + "\n");
+}
+
 /** A conversation's header with nothing after it, or Slack saying so in words. */
 const empty = (answer: string) =>
   /no messages/i.test(answer) ||
@@ -185,6 +194,7 @@ if (!raw.length) {
     const unfound = (await Bun.file(UNFOUND).exists()) ? await Bun.file(UNFOUND).json() : {};
     unfound[target] = stamp;
     await Bun.write(UNFOUND, JSON.stringify(unfound, null, 2) + "\n");
+    await made();
     console.log(`that answer held no messages — ${target} recorded as found nothing -> ${UNFOUND}`);
     process.exit(0);
   }
@@ -224,6 +234,7 @@ for (const m of log) {
 }
 const sorted = Object.fromEntries(Object.entries(folded).sort(([a], [b]) => (a < b ? -1 : 1)));
 await Bun.write(MESSAGES, JSON.stringify(check(Messages, sorted, "the folded table"), null, 2) + "\n");
+await made();
 
 console.log(`${messages.length} messages in this answer`);
 console.log(`log ${log.length} rows -> ${Object.keys(folded).length} messages (${superseded} superseded) -> ${MESSAGES}`);

@@ -315,6 +315,11 @@ read that would close it. A session makes those reads, pipes each result into
   `--for` naming what it is for, and `add-messages` records an empty answer
   against it in `data/unfound.json`. Resolve then stops asking and names the
   row, so a deleted message cannot keep the loop from ending.
+- **A read made after the feed was read is final for the run.** `add-messages`
+  records every read in `data/reads.json`, by the same `--for`. Once a row's read
+  is newer than the run, resolve takes what it brought back and asks no more,
+  so a conversation that moved on since the feed was read cannot keep the loop
+  from ending either.
 - **Two messages in one conversation in one minute** are reported rather than
   guessed between.
 - **A message's reactions come in two halves.** A message read tallies them —

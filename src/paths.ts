@@ -26,6 +26,10 @@ export const MESSAGES = `${DATA}/messages.json`;
 /** Reads that came back with no messages, by what they were made for, so a
  *  message Slack will not return is asked for once rather than on every pass. */
 export const UNFOUND = `${DATA}/unfound.json`;
+/** When each read was last made, by what it was made for. A read made after
+ *  the feed was read is as fresh as the run can have it, so it is not asked
+ *  for again in that run, whatever it brought back. */
+export const READS = `${DATA}/reads.json`;
 /** Every reactions read, appended as it arrived. */
 export const REACTIONS_RAW = `${DATA}/reactions-raw.txt`;
 /** Who reacted to which message, one entry per message, latest read wins. */
