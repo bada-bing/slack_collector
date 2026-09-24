@@ -9,7 +9,7 @@
 
 import { z } from "zod";
 
-import { conversation } from "./conversation.ts";
+import { conversation, Kind } from "./conversation.ts";
 import { Message } from "./message.ts";
 import { id } from "./user.ts";
 
@@ -29,7 +29,15 @@ export const Notification = z.object({
   type: z.string().nullable().optional(),
   reason: z.string().nullable().optional(),
   conversation: z
-    .object({ id: conversation.nullable(), name: z.string().nullable() })
+    .object({
+      id: conversation.nullable(),
+      name: z.string().nullable(),
+      /** What the feed draws the conversation as, where it draws it at all. */
+      kind: Kind.nullable().optional(),
+      /** Whether the feed draws the channel as private. Null where it says
+       *  nothing, which is every conversation but a channel. */
+      private: z.boolean().nullable().optional(),
+    })
     .optional(),
   ts: z.string().nullable().optional(),
   thread_ts: z.string().nullable().optional(),

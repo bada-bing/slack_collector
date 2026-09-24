@@ -106,11 +106,18 @@ reacted — is looked up in the index at this point and nowhere earlier. The rea
 already name people, so what the index adds is the picture. That is also why
 re-seeding the index changes a run without re-reading anything from Slack.
 
-A conversation is named by the Activity feed where its notification carries the
-name, and otherwise by `data/conversations.json`, which `add-messages` derives
-from the header of every conversation read in the raw log. A DM's header says
-only `DM`, so a DM is named after whoever is on the other side. A conversation
-nothing names keeps its id, and the run's warnings say so.
+A conversation's id does not say what it is: a group DM's can begin with `C` as
+a channel's does, and a `G` can be a private channel. Two things do. The
+Activity feed draws a channel as an entity with an icon, `lock-filled` where it
+is private, a group DM as its members' names in plain text, and a DM with
+nothing at all. A conversation read's header reads `#name`, `DM` or `Group DM`,
+and `add-messages` derives `data/conversations.json` from every header in the
+raw log. The feed is taken first and the header second.
+
+A conversation is named the same way, by the feed where it draws the name and
+otherwise by the header. A DM and a group DM are named after whoever is in
+them. A conversation nothing names keeps its id, one nothing classifies is
+emitted as a channel, and the run's warnings say so.
 
 The shape belongs to the app, not here: `TRIAGE_CONTRACT` points at it, and the
 run is checked with the app's own validator before it is written. Both ends

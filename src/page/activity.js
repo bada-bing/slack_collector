@@ -72,8 +72,15 @@
         const m = src ? src.match(AVATAR) : null;
 
         // The destination tag names the conversation for the rows whose key
-        // does not — a reminder's key carries no conversation at all.
-        const dest = r.querySelector('[class*="destination_tag"] [data-channel-id]');
+        // does not — a reminder's key carries no conversation at all. It also
+        // says what the conversation is: a channel is drawn as an entity with
+        // its id and an icon, `lock-filled` where it is private; a group DM as
+        // its members' names in plain text; a DM, and an invitation, with no
+        // tag at all.
+        const tag = r.querySelector('[class*="destination_tag"]');
+        const dest = tag ? tag.querySelector("[data-channel-id]") : null;
+        const typeIcon = dest ? dest.querySelector("[data-inline-channel-type-icon]") : null;
+        const typeOf = typeIcon ? typeIcon.getAttribute("data-inline-channel-type-icon") : null;
 
         // A thread row's only ts is the thread's root, so it names no message
         // of its own; the reply that put the row here has to be fetched.
@@ -86,7 +93,9 @@
           reason: REASON[k.type] || null,
           conversation: {
             id: k.conversation || (dest ? dest.getAttribute("data-channel-id") : null),
-            name: text(dest),
+            name: dest ? text(dest) : text(tag),
+            kind: dest ? "channel" : tag ? "group_dm" : null,
+            private: typeOf === "lock-filled" ? true : typeOf === "channel" ? false : null,
           },
           ts: threadRow ? null : k.ts || null,
           thread_ts: threadRow ? k.ts || null : k.threadTs || null,

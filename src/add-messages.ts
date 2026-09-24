@@ -42,7 +42,7 @@
 
 import { z } from "zod";
 import { check } from "./check.ts";
-import { ConversationNames } from "./domain/conversation.ts";
+import { Conversations } from "./domain/conversation.ts";
 import { Message, Messages } from "./domain/message.ts";
 import { CONVERSATIONS, MESSAGES, MESSAGES_LOG, MESSAGES_RAW, READS, UNFOUND } from "./paths.ts";
 
@@ -179,19 +179,22 @@ async function made() {
   await Bun.write(READS, JSON.stringify(reads, null, 2) + "\n");
 }
 
-/** Name every conversation a read's header has named, from the whole raw log
- *  rather than this answer alone: a conversation read once stays named, and
- *  the latest read wins, so a renamed channel follows. A DM's header says
- *  only `DM`, which names nobody. */
+/** Record what every conversation a read's header has named is, from the
+ *  whole raw log rather than this answer alone: a conversation read once stays
+ *  known, and the latest read wins, so a renamed channel follows. A header
+ *  reads `#name` for a channel, and `DM` or `Group DM` for the others. */
 async function nameConversations() {
   const log = await Bun.file(MESSAGES_RAW).text();
-  const names: Record<string, string> = {};
+  const known: Record<string, { kind: string; name?: string }> = {};
   for (const m of log.matchAll(/^Channel:[ \t]*(?<name>.+?)[ \t]*\((?<id>[CDG][A-Z0-9]+)\)[ \t]*$/gm)) {
-    const name = m.groups!.name!.replace(/^#/, "");
-    if (name !== "DM") names[m.groups!.id!] = name;
+    const name = m.groups!.name!;
+    known[m.groups!.id!] =
+      name === "DM" ? { kind: "dm" }
+      : name === "Group DM" ? { kind: "group_dm" }
+      : { kind: "channel", name: name.replace(/^#/, "") };
   }
-  const sorted = Object.fromEntries(Object.entries(names).sort(([a], [b]) => (a < b ? -1 : 1)));
-  await Bun.write(CONVERSATIONS, JSON.stringify(check(ConversationNames, sorted, "the conversation names"), null, 2) + "\n");
+  const sorted = Object.fromEntries(Object.entries(known).sort(([a], [b]) => (a < b ? -1 : 1)));
+  await Bun.write(CONVERSATIONS, JSON.stringify(check(Conversations, sorted, "the conversations"), null, 2) + "\n");
 }
 
 /** A conversation's header with nothing after it, or Slack saying so in words. */
