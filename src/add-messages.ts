@@ -42,8 +42,9 @@
 
 import { z } from "zod";
 import { check } from "./check.ts";
+import { ConversationNames } from "./domain/conversation.ts";
 import { Message, Messages } from "./domain/message.ts";
-import { MESSAGES, MESSAGES_LOG, MESSAGES_RAW, READS, UNFOUND } from "./paths.ts";
+import { CONVERSATIONS, MESSAGES, MESSAGES_LOG, MESSAGES_RAW, READS, UNFOUND } from "./paths.ts";
 
 /** Who wrote it: a display name, an address when they have one, the id, and the
  *  workspace a guest belongs to. Slackbot has neither address nor workspace. */
@@ -178,6 +179,21 @@ async function made() {
   await Bun.write(READS, JSON.stringify(reads, null, 2) + "\n");
 }
 
+/** Name every conversation a read's header has named, from the whole raw log
+ *  rather than this answer alone: a conversation read once stays named, and
+ *  the latest read wins, so a renamed channel follows. A DM's header says
+ *  only `DM`, which names nobody. */
+async function nameConversations() {
+  const log = await Bun.file(MESSAGES_RAW).text();
+  const names: Record<string, string> = {};
+  for (const m of log.matchAll(/^Channel:[ \t]*(?<name>.+?)[ \t]*\((?<id>[CDG][A-Z0-9]+)\)[ \t]*$/gm)) {
+    const name = m.groups!.name!.replace(/^#/, "");
+    if (name !== "DM") names[m.groups!.id!] = name;
+  }
+  const sorted = Object.fromEntries(Object.entries(names).sort(([a], [b]) => (a < b ? -1 : 1)));
+  await Bun.write(CONVERSATIONS, JSON.stringify(check(ConversationNames, sorted, "the conversation names"), null, 2) + "\n");
+}
+
 /** A conversation's header with nothing after it, or Slack saying so in words. */
 const empty = (answer: string) =>
   /no messages/i.test(answer) ||
@@ -186,6 +202,7 @@ const empty = (answer: string) =>
 if (!raw.length) {
   if (empty(incoming)) {
     await append(MESSAGES_RAW, `\n=== collected ${stamp} ===\n${incoming}`);
+    await nameConversations();
     if (!target) {
       console.log("that answer held no messages — nothing collected, and without --for");
       console.log("nothing records that the read was made");
@@ -207,6 +224,7 @@ if (!raw.length) {
 const messages = check(z.array(Message), raw, "that answer");
 
 await append(MESSAGES_RAW, `\n=== collected ${stamp} ===\n${incoming}`);
+await nameConversations();
 await append(MESSAGES_LOG, messages.map((m) => JSON.stringify(m)).join("\n") + "\n");
 
 // The log is the record; this table is derived from all of it, so collecting

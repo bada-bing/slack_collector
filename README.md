@@ -100,6 +100,12 @@ reacted — is looked up in the index at this point and nowhere earlier. The rea
 already name people, so what the index adds is the picture. That is also why
 re-seeding the index changes a run without re-reading anything from Slack.
 
+A conversation is named by the Activity feed where its notification carries the
+name, and otherwise by `data/conversations.json`, which `add-messages` derives
+from the header of every conversation read in the raw log. A DM's header says
+only `DM`, so a DM is named after whoever is on the other side. A conversation
+nothing names keeps its id, and the run's warnings say so.
+
 The shape belongs to the app, not here: `TRIAGE_CONTRACT` points at it, and the
 run is checked with the app's own validator before it is written. Both ends
 running the same check is what keeps them in step.

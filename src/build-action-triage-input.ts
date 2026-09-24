@@ -13,11 +13,12 @@ import { check } from "./check.ts";
 import { glyph, substitute } from "./emoji.ts";
 import { exchangeOf } from "./exchange.ts";
 import { ResolvedNotifications, type Resolved } from "./domain/activity-notifications.ts";
+import { ConversationNames } from "./domain/conversation.ts";
 import { Emoji } from "./domain/emoji.ts";
 import { Reactors } from "./domain/reaction.ts";
 import { Users } from "./domain/user.ts";
 import { Messages, type Message } from "./domain/message.ts";
-import { ACTIVITY, EMOJI, MESSAGES, REACTIONS, UNLISTED, USERS } from "./paths.ts";
+import { ACTIVITY, CONVERSATIONS, EMOJI, MESSAGES, REACTIONS, UNLISTED, USERS } from "./paths.ts";
 
 /** The app's contract, which owns the shape and the validator. Absolute, since
  *  it lives in another repository. */
@@ -61,6 +62,7 @@ const unlisted = await table(UNLISTED, Users);
 const reactors = await table(REACTIONS, Reactors);
 const emoji = await table(EMOJI, Emoji);
 const messages = await table(MESSAGES, Messages);
+const names = await table(CONVERSATIONS, ConversationNames);
 
 /** Which of the workspace's own emoji this run actually uses. The map belongs
  *  to the run, so it carries those and not the workspace's several hundred. */
@@ -99,15 +101,28 @@ function reactionsOf(key: string, message: Resolved["message"]) {
   }));
 }
 
+/** Whoever a DM is with, which is how Slack names one: the author of any
+ *  message in it that is not mine, or else the row's sender. Null where the DM
+ *  holds only my own messages and the row names nobody else. */
+function counterpart(id: string, row: Resolved): string | null {
+  const other =
+    Object.values(messages).find((m) => m.conversation === id && m.author.id !== me)?.author ??
+    (row.sender?.id && row.sender.id !== me ? { id: row.sender.id, display: row.sender.label } : null);
+  if (!other) return null;
+  return (listed[other.id] ?? unlisted[other.id])?.display ?? other.display ?? null;
+}
+
 /** Where a notification happened. A `D` is a conversation with one person; a
  *  `G` is a legacy private channel or a group DM and Slack's id says which it
  *  is nowhere, so it is reported rather than guessed at. */
 function conversationOf(row: Resolved) {
   const id = row.conversation!.id!;
   if (id.startsWith("G")) warnings.add(`${id} could be a group dm — emitted as a channel`);
+  const name = row.conversation!.name ?? names[id] ?? (id.startsWith("D") ? counterpart(id, row) : null);
+  if (!name) warnings.add(`no name for ${id} — emitted its id`);
   return {
     id,
-    name: row.conversation!.name ?? id,
+    name: name ?? id,
     kind: id.startsWith("D") ? ("dm" as const) : ("channel" as const),
     is_private: null,
   };
