@@ -243,16 +243,20 @@ if (day.more) warnings.add(`the feed has more than ${day.limit} rows — cut sho
 const reminders = day.rows.filter((row) => row.reason === "reminder").length;
 if (reminders) warnings.add(`${reminders} reminder${reminders === 1 ? "" : "s"} skipped — reminders are not collected`);
 
+/** How a warning names a row: by its key, or, for a row with no key at all,
+ *  by where the feed drew it. */
+const nameOf = (row: Resolved) => row.raw ?? `row ${row.index + 1} of the feed, stamped ${row.stamp ?? "nothing"}`;
+
 // A row is left out rather than failing the run: a type nothing maps has no
 // reason the triage app could show, and a row without its message is no item.
 const carried = day.rows.filter((row) => {
   if (row.reason === "reminder") return false;
   if (!row.error && !row.reason) {
-    warnings.add(`${row.raw}: a type the collector does not know, ${row.type} — left out`);
+    warnings.add(`${nameOf(row)}: a type the collector does not know, ${row.type} — left out`);
     return false;
   }
   if (!row.message || !row.ref) {
-    warnings.add(`${row.raw}: ${row.why ?? "no message"} — left out`);
+    warnings.add(`${nameOf(row)}: ${row.why ?? "no message"} — left out`);
     return false;
   }
   return true;
