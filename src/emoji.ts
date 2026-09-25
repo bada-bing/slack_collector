@@ -3,9 +3,8 @@
 // cannot say: that the emoji is the workspace's own and its image is elsewhere.
 // So this translates, and what it cannot translate it leaves marked as such.
 //
-// The table is a copy, not a read of the app's: it is data the collector needs
-// to do its own job, and a run must not depend on the app being installed
-// beside it.
+// The table holds Slack's own names for its standard emoji, written by
+// `bun run build-shortcodes`.
 
 const table: Record<string, string> = await Bun.file(
   `${import.meta.dir}/emoji-shortcodes.json`,

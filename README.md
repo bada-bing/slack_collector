@@ -60,7 +60,14 @@ decided not to make: past the cap, the card sends me to Slack.
 Slack writes an emoji as a shortcode, and the app expects a glyph — keeping a
 shortcode to mean the one thing a glyph cannot say: that the workspace uploaded
 this one itself and the image is in the run's map. So the build translates,
-using a copy of the standard table in `src/emoji-shortcodes.json`.
+using the table in `src/emoji-shortcodes.json`.
+
+The table holds Slack's names and no others. Slack names its standard emoji
+after iamcal's emoji-data, and `bun run build-shortcodes` writes the table from
+its npm package, `emoji-datasource`, at a pinned version. Another set's names
+are never ones Slack writes — GitHub's `thinking` is Slack's `thinking_face` —
+and a workspace is free to upload an emoji under one, so a table that knew them
+would turn the workspace's own emoji into glyphs.
 
 A skin tone follows the glyph's first codepoint rather than the whole sequence,
 and the variation selector goes with it — appended instead, it draws as two
