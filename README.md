@@ -189,6 +189,28 @@ claude -p "Use the seed-users skill to refresh the user index." \
     mcp__claude_ai_Slack__slack_read_user_profile
 ```
 
+A collection run is the same, with `.claude/skills/collect-notifications/` and
+the browser on the workspace's **Activity feed**:
+
+```sh
+cd ~/Developer/src/slack_collector
+claude -p "Use the collect-notifications skill to collect the Activity feed." \
+  --model sonnet \
+  --permission-mode dontAsk --setting-sources project,local \
+  --allowedTools Skill "Bash(bun run *)" "Bash(curl -s *)" \
+    mcp__claude_ai_Slack__slack_read_channel \
+    mcp__claude_ai_Slack__slack_read_thread \
+    mcp__claude_ai_Slack__slack_get_reactions
+```
+
+That list is what keeps the session from writing to Slack, so all three flags
+around it matter. `--allowedTools` alone only approves what it names in
+advance. `dontAsk` refuses everything else instead of asking, and leaving the
+user's settings out keeps whatever they approve from being approved here.
+Read-only commands such as `echo` still run, since Claude Code never asks about
+those; a command that changes anything, and every Slack call but the three
+reads, is refused.
+
 Before that, write `.env` — the workspace and the browser's debug address — and
 have that browser open the workspace's **People directory**, sorted A to Z:
 
