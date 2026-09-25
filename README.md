@@ -69,6 +69,11 @@ are never ones Slack writes — GitHub's `thinking` is Slack's `thinking_face` �
 and a workspace is free to upload an emoji under one, so a table that knew them
 would turn the workspace's own emoji into glyphs.
 
+A workspace can also name a standard emoji itself, as an alias on its Customize
+page. An alias is a standard emoji all the same, and becomes its glyph: the
+image it points at is Slack's own, and the image's file name is its code
+points.
+
 A skin tone follows the glyph's first codepoint rather than the whole sequence,
 and the variation selector goes with it — appended instead, it draws as two
 glyphs side by side.

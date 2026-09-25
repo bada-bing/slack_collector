@@ -4,7 +4,9 @@
 // So this translates, and what it cannot translate it leaves marked as such.
 //
 // The table holds Slack's own names for its standard emoji, written by
-// `bun run build-shortcodes`.
+// `bun run build-shortcodes`. A workspace can also name a standard emoji
+// itself, as an alias on its Customize page, and that name is a standard emoji
+// too: its image is Slack's own, and the image's file name is its code points.
 
 const table: Record<string, string> = await Bun.file(
   `${import.meta.dir}/emoji-shortcodes.json`,
@@ -22,15 +24,27 @@ const TONES: Record<string, string> = {
 /** A shortcode as it appears in text, skin tone and all. */
 const SHORTCODE = /:([a-z0-9_+'-]+(?:::skin-tone-\d)?):/g;
 
+/** A workspace's aliases for standard emoji, name to glyph, read off the image
+ *  each alias points at — `…/production-standard-emoji-assets/…/1f4aa.png` is
+ *  💪. The workspace's own uploads are not among them. */
+export function aliasesOf(workspace: Record<string, string>): Record<string, string> {
+  const aliases: Record<string, string> = {};
+  for (const [name, url] of Object.entries(workspace)) {
+    const points = /production-standard-emoji-assets\/.*\/([0-9a-f]+(?:-[0-9a-f]+)*)(?:@\dx)?\.png$/.exec(url)?.[1];
+    if (points) aliases[name] = String.fromCodePoint(...points.split("-").map((hex) => parseInt(hex, 16)));
+  }
+  return aliases;
+}
+
 /** The glyph a shortcode stands for, or null where the workspace made it up.
  *
  *  A tone modifies the person in the glyph, so it follows that first codepoint
  *  rather than the whole sequence — and the variation selector that asked for a
  *  coloured rendering has to go, since the tone already says so. Appending it
  *  instead leaves two glyphs side by side. */
-export function glyph(name: string): string | null {
+export function glyph(name: string, aliases: Record<string, string> = {}): string | null {
   const [base, tone] = name.split("::skin-tone-");
-  const found = table[base!];
+  const found = table[base!] ?? aliases[base!];
   if (!found) return null;
   if (!tone || !TONES[tone]) return found;
   const [first, ...rest] = [...found];
@@ -39,9 +53,13 @@ export function glyph(name: string): string | null {
 
 /** Every shortcode in a text as its glyph. One with no glyph is left as it was,
  *  which is what tells the app to look the image up. */
-export function substitute(text: string, missing?: (name: string) => void): string {
+export function substitute(
+  text: string,
+  missing?: (name: string) => void,
+  aliases: Record<string, string> = {},
+): string {
   return text.replace(SHORTCODE, (whole, name: string) => {
-    const found = glyph(name);
+    const found = glyph(name, aliases);
     if (!found) missing?.(name);
     return found ?? whole;
   });

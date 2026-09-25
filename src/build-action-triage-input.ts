@@ -10,7 +10,7 @@
 // running the same validator rather than by staying in step.
 
 import { check } from "./check.ts";
-import { glyph, substitute } from "./emoji.ts";
+import { aliasesOf, glyph, substitute } from "./emoji.ts";
 import { exchangeOf } from "./exchange.ts";
 import { ResolvedNotifications, type Resolved } from "./domain/activity-notifications.ts";
 import { Conversations } from "./domain/conversation.ts";
@@ -62,6 +62,8 @@ const listed = await table(USERS, Users);
 const unlisted = await table(UNLISTED, Users);
 const reactors = await table(REACTIONS, Reactors);
 const emoji = await table(EMOJI, Emoji);
+/** The workspace's names for standard emoji, which are glyphs like any other. */
+const aliases = aliasesOf(emoji);
 const groups = await table(GROUPS, UserGroups);
 const messages = await table(MESSAGES, Messages);
 const conversations = await table(CONVERSATIONS, Conversations);
@@ -98,7 +100,7 @@ function reactionsOf(key: string, message: Resolved["message"]) {
   const named = reactors[key] ?? [];
   return (message?.reactions ?? []).map((r) => ({
     ...r,
-    emoji: glyph(r.emoji) ?? unknown(r.emoji),
+    emoji: glyph(r.emoji, aliases) ?? unknown(r.emoji),
     users: (named.find((n) => n.emoji === r.emoji)?.users ?? []).map((u) => person(u.id, u.display)),
   }));
 }
@@ -171,7 +173,7 @@ function labelled(text: string): string {
 function asMessage(m: Message) {
   return {
     ts: m.ts,
-    text: labelled(substitute(m.text, unknown)),
+    text: labelled(substitute(m.text, unknown, aliases)),
     author: person(m.author.id, m.author.display),
     reactions: reactionsOf(`${m.conversation}:${m.ts}`, m),
   };
