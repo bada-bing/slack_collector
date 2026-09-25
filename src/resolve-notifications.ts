@@ -83,6 +83,9 @@ const rows: Resolved[] = day.rows.map((row: any): Resolved => {
   // Asking for no read is the point: a reminded reply is out of a channel
   // read's reach, and the row would otherwise be asked for on every pass.
   if (row.reason === "reminder") return { ...row, message: null, ref: null, why: "a reminder, which is not collected" };
+  // A type nothing maps has no reason for the triage app to show, so the build
+  // leaves it out, and reading its message would be for nothing.
+  if (!row.reason) return { ...row, message: null, ref: null, why: `a type the collector does not know, ${row.type}` };
   if (!conversation) return { ...row, message: null, ref: null, why: "the row names no conversation" };
 
   const need = (): Resolved => {

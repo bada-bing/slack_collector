@@ -110,7 +110,8 @@ an item, which is to dismiss it or make an errand of it.
 An item is a message, so notifications about the same message are one item with
 a reason each, the leading one first. A notification whose message has not been
 read yet is left out and said so in the run's warnings, rather than emitted half
-built.
+built. So is one of a type the collector does not know, rather than failing the
+run: the warning names the type, so it can be given a reason of its own.
 
 An invitation is the exception, since no one wrote its message: the message at
 its timestamp is my own "has joined the channel". The item states the event
