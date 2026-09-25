@@ -21,27 +21,36 @@ open. Check it with `curl -s $SLACK_CDP/json/version`, never with `pgrep`.
 ## The loop
 
 1. `bun run fetch-activity` — scrolls the feed and reads its rows, up to 50
-   unless the run was asked for another `--limit`. It writes the markup beside them, so nothing here has to be got
-   right first time.
+   unless the run was asked for another `--limit`. It writes the markup beside
+   them, so nothing here has to be got right first time. When the feed holds
+   more rows than the limit, it says so, and so will the run's warnings: the
+   rest is collected by a later run, once some of these are cleared.
 2. `bun run resolve-notifications` — finds the message each row is about.
    It prints a line per row with the message it found. A reminder row is not
-   collected and gets no read.
+   collected and gets no read, and neither does a row of a type the collector
+   does not know.
    Where a message has not been read yet, it prints the Slack call that would
    fetch it, and the command to pipe the result into.
 3. Make those calls. They are Slack MCP calls, which is the part no script can
    do — the scripts never touch Slack. Run each **exactly as printed** and pipe
    the result into the command that line names — `add-messages` for a
    conversation or a thread, `add-reactions` for who reacted — arguments and
-   all, `--for` included: it is how an answer with no messages is recorded
-   instead of asked for again. A message read refuses a result whose own header names a different
+   all, `--for` included: it records that the read was made, so it is not asked
+   for again in this run, and records an answer with no messages as one. A
+   message read refuses a result whose own header names a different
    conversation. Pass `response_format="detailed"`: concise prints neither
    timestamps nor user ids, and nothing can be keyed from it.
-4. `bun run resolve-notifications` again. Repeat until it reports no gaps,
-   which for most days is one more run.
-5. `bun run build-action-triage-input` — turns the day into the run and checks
-   it against the app's own contract. A notification whose message was never
-   read is left out and said so in the warnings, so run it once the gaps are
-   closed.
+4. `bun run resolve-notifications` again. Repeat until it prints no reads,
+   which for most days is one more run. A row can still be without its message
+   then — the message was deleted, or its read brought nothing for it — and its
+   line says why; there is nothing left to read for it. A thread or a
+   conversation read on an earlier run can be asked for again: the row is newer
+   than what is stored.
+5. `bun run build-action-triage-input` — turns the day into the run, checks
+   it against the app's own contract, and writes it beside the rows as
+   `data/activity/<run>-triage-input.json`. A notification whose message was
+   never read is left out and said so in the warnings, so run it once resolve
+   prints no reads.
 
 What each script keeps is defined in `src/domain/` — a message, a reaction, a
 notification. The run's shape is not ours: it belongs to the app, at
@@ -60,8 +69,10 @@ newest hundred instead will not reach a message from weeks back.
 
 The counts and the gaps, never the table. How many notifications the day has,
 how many carry their message, how many items the run holds, and anything still
-unresolved with the reason the report gave — the run's own warnings included.
-The files are on disk; nobody needs them pasted back.
+unresolved with the reason the report gave. Then the run's warnings, as the
+build printed them: the feed cut short at the limit, the reminders skipped, the
+notifications left out and why, and whatever was emitted without a picture, a
+name, a label or a kind. The files are on disk; nobody needs them pasted back.
 
 ## Two things that are not gaps
 
