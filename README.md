@@ -75,8 +75,9 @@ image it points at is Slack's own, and the image's file name is its code
 points.
 
 A skin tone follows the glyph's first codepoint rather than the whole sequence,
-and the variation selector goes with it — appended instead, it draws as two
-glyphs side by side.
+and the variation selector right after it goes — appended instead, it draws as
+two glyphs side by side. A selector further along belongs to another part of
+the sequence and stays.
 
 The workspace's own emoji have no glyph at all, and their image URL carries an
 unguessable hash, so it can only be read off the Customize page. That page

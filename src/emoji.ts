@@ -39,16 +39,18 @@ export function aliasesOf(workspace: Record<string, string>): Record<string, str
 /** The glyph a shortcode stands for, or null where the workspace made it up.
  *
  *  A tone modifies the person in the glyph, so it follows that first codepoint
- *  rather than the whole sequence — and the variation selector that asked for a
- *  coloured rendering has to go, since the tone already says so. Appending it
- *  instead leaves two glyphs side by side. */
+ *  rather than the whole sequence — and the variation selector right after it,
+ *  which asked for a coloured rendering, has to go, since the tone already says
+ *  so. Appending it instead leaves two glyphs side by side. A selector further
+ *  along belongs to another part of the sequence, the ♂ of a man shrugging,
+ *  and stays. */
 export function glyph(name: string, aliases: Record<string, string> = {}): string | null {
   const [base, tone] = name.split("::skin-tone-");
   const found = table[base!] ?? aliases[base!];
   if (!found) return null;
   if (!tone || !TONES[tone]) return found;
   const [first, ...rest] = [...found];
-  return first + TONES[tone] + rest.filter((c) => c !== "\uFE0F").join("");
+  return first + TONES[tone] + (rest[0] === "\uFE0F" ? rest.slice(1) : rest).join("");
 }
 
 /** Every shortcode in a text as its glyph. One with no glyph is left as it was,
