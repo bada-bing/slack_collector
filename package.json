@@ -10,6 +10,7 @@
     "build-action-triage-input": "bun src/build-action-triage-input.ts",
     "build-shortcodes": "bun src/build-shortcodes.ts",
     "build-users": "bun src/build-users.ts",
+    "check-replay": "bun src/check-replay.ts",
     "fetch-emoji": "bun src/fetch-emoji.ts",
     "fetch-activity": "bun src/fetch-activity.ts",
     "fetch-avatars": "bun src/fetch-avatars.ts",

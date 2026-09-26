@@ -33,7 +33,17 @@ bun run resolve-notifications               # -> <run>-notifications.json, and t
 Building what the action item triage app reads.
 
 ```sh
-bun run build-action-triage-input           # -> data/triage-input.json, validated
+bun run build-action-triage-input           # -> <run>-triage-input.json, validated
+```
+
+Checking that every stage of a run gives the same output when it is run again
+from its saved input. Each stage runs twice, in a scratch copy of `data/`, so
+nothing saved is overwritten; two runs that disagree mean the stage is not
+repeatable, and a difference from what was saved means the code or a table it
+reads changed since that file was written.
+
+```sh
+bun run check-replay [<run>]                # the newest run unless given
 ```
 
 ## The exchange
