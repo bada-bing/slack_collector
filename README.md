@@ -295,6 +295,11 @@ never reached — leaves `data/avatars.json` as it was and writes what it read t
 `data/avatars.json.incomplete` instead, so a partial sweep never drops people
 out of the index. The initials are the check for what it cannot know.
 
+A complete sweep updates the index rather than replacing it. Someone who is no
+longer in the directory keeps the entry they had — somebody who has left, whose
+old messages still show up, or a picture `update-avatar` found elsewhere — and
+its date shows when the directory last listed them.
+
 ## How the Activity feed dates a row
 
 Each row carries a key in `aria-owns` — `<type>-<conversation>[-<ts>[-<thread

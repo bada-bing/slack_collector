@@ -90,10 +90,25 @@ const out = incomplete ? `${AVATARS}.incomplete` : AVATARS;
 
 const rows = [...people].sort(([a], [b]) => (a < b ? -1 : 1));
 const drawn = check(Avatars, Object.fromEntries(rows), "what the directory gave");
-await Bun.write(out, JSON.stringify(drawn, null, 2) + "\n");
+
+// A complete sweep updates the index rather than replacing it. Somebody the
+// directory no longer lists keeps the entry they had — a picture update-avatar
+// learned, or that of somebody who has left, whose old messages still show up —
+// and its date says when the directory last listed them.
+const stored = (await Bun.file(AVATARS).exists())
+  ? check(Avatars, await Bun.file(AVATARS).json(), AVATARS)
+  : {};
+const kept = Object.keys(stored).filter((id) => !people.has(id));
+const index = incomplete
+  ? drawn
+  : Object.fromEntries(Object.entries({ ...stored, ...drawn }).sort(([a], [b]) => (a < b ? -1 : 1)));
+await Bun.write(out, JSON.stringify(check(Avatars, index, "the index"), null, 2) + "\n");
 
 const initials = rows.map(([, e]) => (e.display ?? "?")[0]!.toUpperCase()).sort();
 console.log(`${rows.length} people over ${cut ? pages : pages + 1} pages -> ${out}`);
+if (!incomplete && kept.length) {
+  console.log(`  ${kept.length} the directory does not list kept as they were: ${kept.slice(0, 5).map((id) => stored[id]!.display ?? id).join(", ")}`);
+}
 console.log(`  initials ${initials[0]} … ${initials.at(-1)} — with an A to Z sort, that is the coverage check`);
 if (unidentified.length) {
   console.log(`  ${unidentified.length} cards yielded no id, so those people can only come from a`);
