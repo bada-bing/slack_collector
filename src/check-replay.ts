@@ -15,7 +15,7 @@
 import { cpSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ACTIVITY, DATA, USERS } from "./paths.ts";
+import { ACTIVITY, DATA, MESSAGES, MESSAGES_RAW, USERS } from "./paths.ts";
 
 const given = process.argv[2];
 const run =
@@ -35,6 +35,7 @@ const stages: Stage[] = [
   { name: "resolve", command: ["src/resolve-notifications.ts", at("rows")], input: at("rows"), output: at("notifications") },
   { name: "build", command: ["src/build-action-triage-input.ts", at("notifications")], input: at("notifications"), output: at("triage-input") },
   { name: "join the user index", command: ["src/build-users.ts"], input: `${DATA}/avatars.json`, output: USERS },
+  { name: "rebuild the messages", command: ["src/rebuild-messages.ts"], input: MESSAGES_RAW, output: MESSAGES },
 ];
 
 /** Run a stage in a fresh copy of data/ and hand back what it wrote. */

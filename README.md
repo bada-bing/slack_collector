@@ -28,7 +28,14 @@ bun run fetch-activity --from <html rows>   # read that markup again, with no Sl
 bun run resolve-notifications               # -> <run>-notifications.json, and the reads still wanted
 … | bun run add-messages <conversation>     # one read's result -> data/messages.{jsonl,json}
 … | bun run add-reactions <conv> <ts>       # who reacted -> data/reactions.json
+bun run rebuild-messages                    # every saved answer read again -> data/messages.{jsonl,json}
 ```
+
+`add-messages` saves every answer in `data/messages-raw.txt`, under a heading
+naming the conversation it was for, since a thread read names none of its own.
+`rebuild-messages` reads them all again with the code as it is now, so a fix to
+how an answer is read reaches the messages already collected without a read
+being made again.
 
 Building what the action item triage app reads.
 
