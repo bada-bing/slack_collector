@@ -80,15 +80,28 @@ for (; pages < 40; pages++) {
 await page.evaluate(call(`goTo(${Number(probe.page ?? 1)})`));
 page.close();
 
+// A sweep that missed people must not replace one that did not: everybody on a
+// page that never drew, or past the last page read, would drop out of the
+// index. So an incomplete sweep is written beside the index, to be looked at,
+// and the index is left as it was.
+const cut = pages === 40;
+const incomplete = undrawn.length > 0 || cut;
+const out = incomplete ? `${AVATARS}.incomplete` : AVATARS;
+
 const rows = [...people].sort(([a], [b]) => (a < b ? -1 : 1));
 const drawn = check(Avatars, Object.fromEntries(rows), "what the directory gave");
-await Bun.write(AVATARS, JSON.stringify(drawn, null, 2) + "\n");
+await Bun.write(out, JSON.stringify(drawn, null, 2) + "\n");
 
 const initials = rows.map(([, e]) => (e.display ?? "?")[0]!.toUpperCase()).sort();
-console.log(`${rows.length} people over ${pages + 1} pages -> ${AVATARS}`);
+console.log(`${rows.length} people over ${cut ? pages : pages + 1} pages -> ${out}`);
 console.log(`  initials ${initials[0]} … ${initials.at(-1)} — with an A to Z sort, that is the coverage check`);
 if (unidentified.length) {
   console.log(`  ${unidentified.length} cards yielded no id, so those people can only come from a`);
   console.log(`  profile read: ${unidentified.slice(0, 5).join(", ")}`);
 }
-if (undrawn.length) console.log(`  page ${undrawn.join(", ")} never drew fully — treat the count as a floor`);
+if (undrawn.length) console.log(`  page ${undrawn.join(", ")} never drew fully`);
+if (cut) console.log(`  stopped at ${pages} pages without reaching the last`);
+if (incomplete) {
+  console.error(`\nthat sweep missed people, so ${AVATARS} is unchanged — sweep again`);
+  process.exit(1);
+}

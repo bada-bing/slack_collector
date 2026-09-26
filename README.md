@@ -290,6 +290,11 @@ With an A to Z sort, the span of first initials is the coverage check: `A … Y`
 means the whole workspace, and anything short of that means the sweep stopped
 early.
 
+A sweep that knows it missed people — a page that never drew, or the last page
+never reached — leaves `data/avatars.json` as it was and writes what it read to
+`data/avatars.json.incomplete` instead, so a partial sweep never drops people
+out of the index. The initials are the check for what it cannot know.
+
 ## How the Activity feed dates a row
 
 Each row carries a key in `aria-owns` — `<type>-<conversation>[-<ts>[-<thread
