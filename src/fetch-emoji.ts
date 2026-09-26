@@ -55,7 +55,16 @@ if (!found.size) throw new Error(`no emoji drew on https://${host}/customize/emo
 
 const rows = [...found].sort(([a], [b]) => (a < b ? -1 : 1));
 const table = check(Emoji, Object.fromEntries(rows), "what the Customize page gave");
-await Bun.write(EMOJI, JSON.stringify(table, null, 2) + "\n");
 
-console.log(`${rows.length} custom emoji -> ${EMOJI}`);
+// A sweep updates the table rather than replacing it. The list ends when a few
+// scrolls bring nothing new, which a list still loading looks like too, so a
+// sweep can stop early without knowing it; an emoji already stored keeps its
+// entry whether this sweep reached it or not.
+const stored = (await Bun.file(EMOJI).exists()) ? check(Emoji, await Bun.file(EMOJI).json(), EMOJI) : {};
+const kept = Object.keys(stored).filter((name) => !found.has(name));
+const merged = Object.fromEntries(Object.entries({ ...stored, ...table }).sort(([a], [b]) => (a < b ? -1 : 1)));
+await Bun.write(EMOJI, JSON.stringify(check(Emoji, merged, "the emoji table"), null, 2) + "\n");
+
+console.log(`${rows.length} custom emoji read, ${Object.keys(merged).length} in ${EMOJI}`);
+if (kept.length) console.log(`  kept ${kept.length} stored emoji that this sweep did not reach`);
 console.log(`  ${rows[0]![0]} … ${rows.at(-1)![0]} — the list is sorted A to Z, so that is the coverage check`);

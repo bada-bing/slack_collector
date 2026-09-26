@@ -85,6 +85,11 @@ ignores a query and offers nothing to type into, so one emoji cannot be asked
 for by name: the list is read whole, which is why `fetch-emoji` is a seed. The
 run then carries only the ones it used, not the workspace's several hundred.
 
+A sweep ends when a few scrolls bring nothing new, which a list still loading
+looks like too, so it can stop early without knowing it. That is why it updates
+`data/emoji.json` rather than replacing it: an emoji already stored keeps its
+entry whether the sweep reached it or not.
+
 ## User groups
 
 A group mention reaches a message as the id alone — `<!subteam^S0EXAMPLE>` —
