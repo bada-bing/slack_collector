@@ -406,9 +406,21 @@ parameters.
 
 `resolve-notifications` holds no state and calls nothing: it reads the day's
 rows and the message table fresh, writes the join, and reports each gap with the
-read that would close it. A session makes those reads, pipes each result into
-`add-messages`, and runs it again until the report is empty — the same loop as
-`build-users`. Three things it takes to get there:
+read that would close it. A session makes those reads, and runs it again until
+it asks for none — the same loop as `build-users`.
+
+The session never handles an answer. `.claude/settings.json` has Claude Code
+run `src/forward-slack-answer.ts` after every Slack read, with the read's
+parameters and Slack's answer exactly as it arrived; the script forwards the
+answer to `add-messages` or `add-reactions`, which store it, and the session
+sees a line saying what was stored in place of the answer. What a read was for is worked
+out from its parameters, so resolve asks for each read in a shape that carries
+it — a read of one message asks for a microsecond either side of it. A session
+copying answers by hand altered them — a link shortened, an apostrophe
+straightened, invisible characters dropped — and spent most of its time and
+tokens doing it. `add-messages` still takes an answer piped in by hand.
+
+What it takes to get there:
 
 - **A read needs `response_format="detailed"`.** Concise prints neither
   timestamps nor user ids, so nothing can be keyed from it.
@@ -418,7 +430,7 @@ read that would close it. A session makes those reads, pipes each result into
   being piped in under another's id.
 - **A thread reply is not in channel history.** Bracketing its timestamp in a
   conversation read comes back empty, which is why reminders are not collected.
-- **An answer with no messages is a result too.** Every read is printed with a
+- **An answer with no messages is a result too.** Every read is stored with a
   `--for` naming what it is for, and `add-messages` records an empty answer
   against it in `data/unfound.json`. Resolve then stops asking and names the
   row, so a deleted message cannot keep the loop from ending.

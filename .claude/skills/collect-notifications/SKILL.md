@@ -31,16 +31,18 @@ starts it on the feed when it is not.
    collected and gets no read, and neither does a row of a type the collector
    does not know.
    Where a message has not been read yet, it prints the Slack call that would
-   fetch it, and the command to pipe the result into.
+   fetch it.
 3. Make those calls. They are Slack MCP calls, which is the part no script can
-   do — the scripts never touch Slack. Run each **exactly as printed** and pipe
-   the result into the command that line names — `add-messages` for a
-   conversation or a thread, `add-reactions` for who reacted — arguments and
-   all, `--for` included: it records that the read was made, so it is not asked
-   for again in this run, and records an answer with no messages as one. A
-   message read refuses a result whose own header names a different
-   conversation. Pass `response_format="detailed"`: concise prints neither
-   timestamps nor user ids, and nothing can be keyed from it.
+   do — the scripts never touch Slack. Make each **exactly as printed**, with
+   `response_format="detailed"` added to a read of messages: concise prints
+   neither timestamps nor user ids, and nothing can be keyed from it. The calls
+   are independent, so they can be made together.
+
+   You never see an answer, and you never pass one on. The collector takes
+   each answer as it arrives and stores it itself, exactly as Slack sent it;
+   what you get back in its place is one line saying what was stored, or why
+   nothing was. That is expected, not a failure of the read. A line saying
+   storing failed is worth reporting; do not repeat the read.
 4. `bun run resolve-notifications` again. Repeat until it prints no reads,
    which for most days is one more run. A row can still be without its message
    then — the message was deleted, or its read brought nothing for it — and its

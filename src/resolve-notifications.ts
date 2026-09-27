@@ -155,12 +155,16 @@ const rows: Resolved[] = day.rows.map((row: any): Resolved => {
 const threads = new Set(
   needs.filter((n) => n.read === "thread").map((n) => `${n.conversation}:${n.root}`),
 );
+/** The window a read of one message asks for: a microsecond either side of it,
+ *  since both ends are exclusive. That is narrow enough to hold nothing else,
+ *  and it carries the message's own ts, which is how the collector knows what
+ *  the answer was for when it arrives. Asking for the newest hundred instead
+ *  would never reach a message from weeks back. */
 const bracket = (ts: string) => {
-  // Both ends are exclusive, so a second either side of the one the message was
-  // written in. Asking for the newest hundred instead would never reach a
-  // reminder's message, which can be weeks back.
-  const second = Number(ts.split(".")[0]);
-  return `oldest="${second - 1}.000000", latest="${second + 1}.000000"`;
+  const [s, us] = ts.split(".");
+  const micro = BigInt(s!) * 1000000n + BigInt(us!);
+  const at = (m: bigint) => `${m / 1000000n}.${String(m % 1000000n).padStart(6, "0")}`;
+  return `oldest="${at(micro - 1n)}", latest="${at(micro + 1n)}"`;
 };
 
 const calls = new Set<string>();
@@ -169,18 +173,18 @@ for (const need of needs) {
 
   if (need.read === "thread") {
     calls.add(
-      `slack_read_thread(channel_id="${need.conversation}", message_ts="${need.root}") | bun run add-messages ${need.conversation} --for ${targetOf(need)}`,
+      `slack_read_thread(channel_id="${need.conversation}", message_ts="${need.root}")`,
     );
   } else if (need.read === "conversation") {
     // The newest message is the one such a row leads with, so one is enough.
     calls.add(
-      `slack_read_channel(channel_id="${need.conversation}", limit=1) | bun run add-messages ${need.conversation} --for ${targetOf(need)}`,
+      `slack_read_channel(channel_id="${need.conversation}", limit=1)`,
     );
   } else if (threads.has(`${need.conversation}:${need.ts}`)) {
     covered++;
   } else {
     calls.add(
-      `slack_read_channel(channel_id="${need.conversation}", ${bracket(need.ts)}) | bun run add-messages ${need.conversation} --for ${targetOf(need)}`,
+      `slack_read_channel(channel_id="${need.conversation}", ${bracket(need.ts)})`,
     );
   }
 }
@@ -192,7 +196,7 @@ for (const row of rows) {
   if (!row.message || !incomplete(table, row.message)) continue;
   const root = row.message.thread ?? row.message.ts;
   calls.add(
-    `slack_read_thread(channel_id="${row.message.conversation}", message_ts="${root}", limit=${HISTORY}) | bun run add-messages ${row.message.conversation} --for ${row.message.conversation}:${root}`,
+    `slack_read_thread(channel_id="${row.message.conversation}", message_ts="${root}", limit=${HISTORY})`,
   );
 }
 
@@ -204,7 +208,7 @@ for (const row of rows) {
   const key = `${row.conversation?.id}:${row.ts}`;
   if (row.reason === "reaction" && row.ts && !reactors[key]) {
     calls.add(
-      `slack_get_reactions(channel_id="${row.conversation!.id}", message_ts="${row.ts}") | bun run add-reactions ${row.conversation!.id} ${row.ts}`,
+      `slack_get_reactions(channel_id="${row.conversation!.id}", message_ts="${row.ts}")`,
     );
     faces.add(key);
   }
