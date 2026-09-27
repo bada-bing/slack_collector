@@ -4,6 +4,7 @@
   "type": "module",
   "version": "0.0.0",
   "scripts": {
+    "browser": "bash browser.sh",
     "add-attributes": "bun src/add-attributes.ts",
     "add-messages": "bun src/add-messages.ts",
     "add-reactions": "bun src/add-reactions.ts",

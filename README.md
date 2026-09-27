@@ -1,8 +1,7 @@
 # slack_collector
 
 Turns a window of the Slack Activity feed into action items, and never writes to
-Slack. Built incrementally; the prototype it grew out of lives in
-`action_item_triage/collectors/slack/`.
+Slack.
 
 ## What is here now
 
@@ -454,4 +453,6 @@ two things have already bitten:
 
 Bun (pinned in `mise.toml`) and the collector's own Chrome on
 `127.0.0.1:9223` — 9223 because the daily browser squats 9222 and listens there
-without serving.
+without serving. `bun run browser` starts it, on the Activity feed, or says it
+is already up. Its profile, `~/.cache/chrome-devtools-mcp/chrome-profile`,
+holds the workspace's login and must never be deleted.
