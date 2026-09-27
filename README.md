@@ -218,7 +218,7 @@ cd ~/Developer/src/slack_collector
 claude -p "Use the collect-notifications skill to collect the Activity feed." \
   --model sonnet \
   --permission-mode dontAsk --setting-sources project,local \
-  --allowedTools Skill "Bash(bun run *)" "Bash(curl -s *)" \
+  --allowedTools Skill "Bash(bun run *)" \
     mcp__claude_ai_Slack__slack_read_channel \
     mcp__claude_ai_Slack__slack_read_thread \
     mcp__claude_ai_Slack__slack_get_reactions

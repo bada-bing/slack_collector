@@ -15,8 +15,9 @@ because a script cannot.
 ## Before anything
 
 `.env` names the workspace (`SLACK_TEAM`), its Slack host (`SLACK_HOST`) and
-the browser's debug address (`SLACK_CDP`). That browser must be up with the workspace's **Activity feed**
-open. Check it with `curl -s $SLACK_CDP/json/version`, never with `pgrep`.
+the browser's debug address (`SLACK_CDP`). That browser must be up with the
+workspace's **Activity feed** open. `bun run browser` says whether it is, and
+starts it on the feed when it is not.
 
 ## The loop
 
