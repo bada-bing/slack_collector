@@ -40,7 +40,7 @@ being made again.
 Building what the action item triage app reads.
 
 ```sh
-bun run build-action-triage-input           # -> <run>-triage-input.json, validated
+bun run build-action-triage-input           # -> $TRIAGE_RUNS/<run>.json and $TRIAGE_CURRENT, validated
 ```
 
 Checking that every stage of a run gives the same output when it is run again
@@ -243,7 +243,16 @@ SLACK_HOST=example.slack.com
 SLACK_ME=U0EXAMPLE
 SLACK_MY_USER_GROUPS=S0EXAMPLE,S0OTHER
 TRIAGE_CONTRACT=/path/to/action_item_triage/packages/contract
+TRIAGE_CURRENT=/path/to/action_item_triage/slack/current.json
+TRIAGE_RUNS=/path/to/action_item_triage/slack/runs
 ```
+
+`TRIAGE_CURRENT` and `TRIAGE_RUNS` are where the triage app's input goes,
+outside this repository, beside the input other collectors write for the app.
+Every run is kept in `TRIAGE_RUNS`, named for the moment the feed was read, to
+serve again or to test with. `TRIAGE_CURRENT` is the one file the app reads: the
+newest run, replaced whole by each build of it. Building an older run again
+leaves it alone.
 
 `SLACK_ME` is whoever the feed is read as — the id alone, since the display name
 and the picture come from the user index like anyone else's. What is mine is

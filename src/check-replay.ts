@@ -26,14 +26,21 @@ const run =
     .at(-1);
 if (!run) throw new Error(`no runs in ${ACTIVITY}`);
 
-/** One stage: the command, the file it reads, and the file it writes. */
-type Stage = { name: string; command: string[]; input: string; output: string };
+/** Where the triage app's input goes. A stage run here writes into its scratch
+ *  copy instead, so the file the app reads is never touched. */
+const RUNS = Bun.env.TRIAGE_RUNS;
+if (!RUNS) throw new Error("TRIAGE_RUNS is not set — see .env in the README");
+
+/** One stage: the command, the file it reads, and the file it writes — where
+ *  it was saved, and, when that is outside data/, where the scratch copy has
+ *  it instead. */
+type Stage = { name: string; command: string[]; input: string; output: string; scratch?: string };
 
 const at = (suffix: string) => `${ACTIVITY}/${run}-${suffix}.json`;
 const stages: Stage[] = [
   { name: "read the feed", command: ["src/fetch-activity.ts", "--from", at("html-rows")], input: at("html-rows"), output: at("rows") },
   { name: "resolve", command: ["src/resolve-notifications.ts", at("rows")], input: at("rows"), output: at("notifications") },
-  { name: "build", command: ["src/build-action-triage-input.ts", at("notifications")], input: at("notifications"), output: at("triage-input") },
+  { name: "build", command: ["src/build-action-triage-input.ts", at("notifications")], input: at("notifications"), output: `${RUNS}/${run}.json`, scratch: `runs/${run}.json` },
   { name: "join the user index", command: ["src/build-users.ts"], input: `${DATA}/avatars.json`, output: USERS },
   { name: "rebuild the messages", command: ["src/rebuild-messages.ts"], input: MESSAGES_RAW, output: MESSAGES },
 ];
@@ -47,12 +54,13 @@ async function once(stage: Stage): Promise<string | null> {
       symlinkSync(join(process.cwd(), shared), join(dir, shared));
     }
     // The Bun running this check, since a scratch directory pins no version.
-    const ran = Bun.spawnSync([process.execPath, ...stage.command], { cwd: dir, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+    const env = { ...process.env, TRIAGE_RUNS: join(dir, "runs"), TRIAGE_CURRENT: join(dir, "current.json") };
+    const ran = Bun.spawnSync([process.execPath, ...stage.command], { cwd: dir, env, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
     if (ran.exitCode !== 0) {
       console.log(`  ${stage.name}: failed\n${ran.stderr.toString().trim().replace(/^/gm, "    ")}`);
       return null;
     }
-    const written = Bun.file(join(dir, stage.output));
+    const written = Bun.file(join(dir, stage.scratch ?? stage.output));
     return (await written.exists()) ? await written.text() : null;
   } finally {
     rmSync(dir, { recursive: true, force: true });

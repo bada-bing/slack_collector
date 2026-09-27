@@ -9,6 +9,7 @@
 // against the app's own contract before it is written, so both ends agree by
 // running the same validator rather than by staying in step.
 
+import { mkdirSync, renameSync } from "node:fs";
 import { check } from "./check.ts";
 import { aliasesOf, glyph, substitute } from "./emoji.ts";
 import { exchangeOf } from "./exchange.ts";
@@ -25,6 +26,13 @@ import { ACTIVITY, CONVERSATIONS, EMOJI, GROUPS, MESSAGES, REACTIONS, UNLISTED, 
  *  it lives in another repository. */
 const CONTRACT = Bun.env.TRIAGE_CONTRACT;
 if (!CONTRACT) throw new Error("TRIAGE_CONTRACT is not set — see .env in the README");
+
+/** Where the triage app's input goes: every run into a folder of its own,
+ *  kept, and the newest also as the one file the app reads. Both live outside
+ *  this repository, beside whatever else the app is given. */
+const CURRENT = Bun.env.TRIAGE_CURRENT;
+const RUNS = Bun.env.TRIAGE_RUNS;
+if (!CURRENT || !RUNS) throw new Error("TRIAGE_CURRENT and TRIAGE_RUNS must be set — see .env in the README");
 
 const me = Bun.env.SLACK_ME;
 if (!me) throw new Error("SLACK_ME is not set — see .env in the README");
@@ -51,9 +59,11 @@ if (!path) throw new Error(`no notifications in ${ACTIVITY} — run resolve-noti
 
 const day = check(ResolvedNotifications, await Bun.file(path).json(), path);
 
-// Beside the notifications it was built from, and named for the same run: a
-// day is a run of the feed, and yesterday's run is still worth serving.
-const TRIAGE_INPUT = path.replace(/-notifications\.json$/, "-triage-input.json");
+// Named for the run it was built from, and kept: yesterday's run is still
+// worth serving again, or testing with.
+const runName = path.split("/").pop()!.replace(/-notifications\.json$/, "");
+mkdirSync(RUNS, { recursive: true });
+const TRIAGE_INPUT = `${RUNS}/${runName}.json`;
 
 async function table<T>(file: string, schema: Parameters<typeof check<T>>[0]): Promise<T> {
   return (await Bun.file(file).exists()) ? check(schema, await Bun.file(file).json(), file) : ({} as T);
@@ -309,3 +319,15 @@ if (validated.exitCode !== 0) {
 await Bun.write(TRIAGE_INPUT, Bun.file(aside));
 await Bun.file(aside).delete();
 console.log(`-> ${TRIAGE_INPUT}`);
+
+// The app reads one file, and it is the newest run: building an older run
+// again leaves it alone. It is replaced whole, so the app never reads half of
+// one run and half of another.
+const newest = [...new Bun.Glob("*.json").scanSync(RUNS)].sort().at(-1);
+if (newest === `${runName}.json`) {
+  await Bun.write(`${CURRENT}.writing`, Bun.file(TRIAGE_INPUT));
+  renameSync(`${CURRENT}.writing`, CURRENT);
+  console.log(`-> ${CURRENT}`);
+} else {
+  console.log(`  ${CURRENT} left as it is: a newer run is there`);
+}

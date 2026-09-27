@@ -47,8 +47,9 @@ open. Check it with `curl -s $SLACK_CDP/json/version`, never with `pgrep`.
    conversation read on an earlier run can be asked for again: the row is newer
    than what is stored.
 5. `bun run build-action-triage-input` — turns the day into the run, checks
-   it against the app's own contract, and writes it beside the rows as
-   `data/activity/<run>-triage-input.json`. A notification whose message was
+   it against the app's own contract, and writes it into the `TRIAGE_RUNS`
+   folder. The newest run also replaces the `TRIAGE_CURRENT` file, which is
+   the file the app reads. A notification whose message was
    never read is left out and said so in the warnings, so run it once resolve
    prints no reads.
 
