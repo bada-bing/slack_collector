@@ -53,6 +53,19 @@ export function glyph(name: string, aliases: Record<string, string> = {}): strin
   return first + TONES[tone] + (rest[0] === "\uFE0F" ? rest.slice(1) : rest).join("");
 }
 
+/** Where a text holds code: a block between triple backticks, over as many
+ *  lines as it takes, and a span between single backticks on one line. Slack
+ *  shows code as written, so a shortcode inside it is not an emoji. */
+export function codeIn(text: string): [number, number][] {
+  const spans: [number, number][] = [];
+  for (const m of text.matchAll(/```[\s\S]*?```/g)) spans.push([m.index!, m.index! + m[0].length]);
+  const inBlock = (at: number) => spans.some(([from, to]) => at >= from && at < to);
+  for (const m of text.matchAll(/`[^`\n]+`/g)) {
+    if (!inBlock(m.index!)) spans.push([m.index!, m.index! + m[0].length]);
+  }
+  return spans;
+}
+
 /** Every shortcode in a text as its glyph. One with no glyph is left as it was,
  *  which is what tells the app to look the image up. */
 export function substitute(
@@ -60,7 +73,9 @@ export function substitute(
   missing?: (name: string) => void,
   aliases: Record<string, string> = {},
 ): string {
+  const code = codeIn(text);
   return text.replace(SHORTCODE, (whole, name: string, at: number) => {
+    if (code.some(([from, to]) => at >= from && at < to)) return whole;
     // Right after a digit it is not an emoji, which is how Slack draws it: a
     // clock time, `12:26:59`, stays text, and so does `5:100:` — while
     // `done:tada:` and `:tada:5` are emoji. Tried in Slack on 2026-09-28.
