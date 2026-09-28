@@ -60,7 +60,12 @@ export function substitute(
   missing?: (name: string) => void,
   aliases: Record<string, string> = {},
 ): string {
-  return text.replace(SHORTCODE, (whole, name: string) => {
+  return text.replace(SHORTCODE, (whole, name: string, at: number) => {
+    // An emoji stands apart from the words around it — `5 💯`, never `5:100:`
+    // — so one written up against a letter or a digit is not an emoji: it is
+    // a clock time, `12:26:59`, or an identifier, `user:admin:42`. A space,
+    // punctuation and another emoji's colon all set one apart.
+    if (/[\p{L}\p{N}]/u.test(text[at - 1] ?? "") || /[\p{L}\p{N}]/u.test(text[at + whole.length] ?? "")) return whole;
     const found = glyph(name, aliases);
     if (!found) missing?.(name);
     return found ?? whole;
