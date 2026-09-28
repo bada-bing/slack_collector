@@ -61,11 +61,10 @@ export function substitute(
   aliases: Record<string, string> = {},
 ): string {
   return text.replace(SHORTCODE, (whole, name: string, at: number) => {
-    // An emoji stands apart from the words around it — `5 💯`, never `5:100:`
-    // — so one written up against a letter or a digit is not an emoji: it is
-    // a clock time, `12:26:59`, or an identifier, `user:admin:42`. A space,
-    // punctuation and another emoji's colon all set one apart.
-    if (/[\p{L}\p{N}]/u.test(text[at - 1] ?? "") || /[\p{L}\p{N}]/u.test(text[at + whole.length] ?? "")) return whole;
+    // Right after a digit it is not an emoji, which is how Slack draws it: a
+    // clock time, `12:26:59`, stays text, and so does `5:100:` — while
+    // `done:tada:` and `:tada:5` are emoji. Tried in Slack on 2026-09-28.
+    if (/\p{N}/u.test(text[at - 1] ?? "")) return whole;
     const found = glyph(name, aliases);
     if (!found) missing?.(name);
     return found ?? whole;
