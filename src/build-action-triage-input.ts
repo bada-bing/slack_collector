@@ -180,12 +180,20 @@ function labelled(text: string): string {
   });
 }
 
+/** An app such as Jira mentions somebody with a link of its own,
+ *  `<slack://user?team=T0…&amp;id=U0…|@Romano>`, which is Slack's user mention
+ *  under another name, so it is written as one: `<@U0…|Romano>`. */
+function mentioned(text: string): string {
+  return text.replace(/<slack:\/\/user\?[^|>]*?\bid=([UW][A-Z0-9]+)[^|>]*\|@?([^>]*)>/g, "<@$1|$2>");
+}
+
 function asMessage(m: Message) {
   return {
     ts: m.ts,
-    text: labelled(substitute(m.text, unknown, aliases)),
+    text: mentioned(labelled(substitute(m.text, unknown, aliases))),
     author: person(m.author.id, m.author.display),
     reactions: reactionsOf(`${m.conversation}:${m.ts}`, m),
+    files: m.files,
   };
 }
 
@@ -219,6 +227,7 @@ function invitationOf(lead: Resolved, conversation: ReturnType<typeof conversati
     text: inviter ? `<@${inviter.id}|${inviter.display}> invited you to ${channel}` : `You were added to ${channel}`,
     author: inviter ?? person("USLACKBOT", "Slackbot"),
     reactions: [],
+    files: [],
   };
   return { message, exchange: { reply_count: 0, last_activity: lead.message!.ts, history: [] } };
 }
