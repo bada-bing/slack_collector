@@ -60,6 +60,10 @@ export const Notification = z.object({
 const Sweep = z.object({
   limit: z.number().int().positive().optional(),
   more: z.boolean().default(false),
+  /** Whether the sweep saw the feed end — reached its bottom and waited there
+   *  with nothing more drawn — or stopped at the limit. False where it gave up
+   *  before either, so notifications may be missing. Absent on older runs. */
+  ended: z.boolean().optional(),
 });
 
 /** A day's notifications: which day they are from, and the moment they were

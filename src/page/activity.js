@@ -167,6 +167,12 @@
       return { end };
     },
 
+    /** Whether the browser shows this tab. Slack loads no more of the feed in
+     *  a tab it does not, so a sweep there would read only part of it. */
+    visible() {
+      return { visible: document.visibilityState === "visible" };
+    },
+
     /** Back to the newest row, where Slack keeps the feed. */
     top() {
       const row = document.querySelector(ROW);

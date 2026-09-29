@@ -45,10 +45,15 @@ if (!Number.isInteger(limit) || limit < 1) throw new Error(`--limit wants a whol
  *  list is virtualized — rows scrolled past leave the DOM — so a row is kept
  *  the first time it is drawn, in the order the feed draws them. One row past
  *  the limit is what tells a feed that was cut short from one that ended. */
-async function sweep(page: Page): Promise<{ at: string; html: string[]; more: boolean }> {
+/** How many rounds, 0.7 s apart, the bottom of the feed is given to draw more
+ *  before the feed counts as ended: about six seconds. */
+const BOTTOM = 8;
+
+async function sweep(page: Page): Promise<{ at: string; html: string[]; more: boolean; ended: boolean }> {
   const found = new Map<string, string>();
   let at = "";
   let patience = 4;
+  let bottom = 0;
   await page.evaluate(call("top()"));
   await new Promise((r) => setTimeout(r, 700));
   for (let round = 0; round < 200 && patience > 0 && found.size <= limit; round++) {
@@ -62,13 +67,24 @@ async function sweep(page: Page): Promise<{ at: string; html: string[]; more: bo
       if (!found.has(key)) found.set(key, row.html);
     }
     const { end } = (await page.evaluate(call("scroll()"))) as { end: boolean };
-    patience = found.size > before ? 4 : patience - 1;
-    if (end) patience = Math.min(patience, 1);
+    if (found.size > before) {
+      patience = 4;
+      bottom = 0;
+    } else if (end) {
+      // At the bottom, Slack loads the next part of the feed only now, and
+      // can take seconds to draw it: a feed that stops drawing here has not
+      // necessarily ended. So the bottom is given time, and a new row sends
+      // the sweep on.
+      if (++bottom >= BOTTOM) break;
+    } else {
+      patience -= 1;
+    }
     await new Promise((r) => setTimeout(r, 700));
   }
   await page.evaluate(call("top()"));
   const html = [...found.values()];
-  return { at, html: html.slice(0, limit), more: html.length > limit };
+  const more = html.length > limit;
+  return { at, html: html.slice(0, limit), more, ended: more || bottom >= BOTTOM };
 }
 
 let raw: HtmlRows;
@@ -79,10 +95,18 @@ if (htmlPath) {
   if (!team) throw new Error("SLACK_TEAM is not set — see .env in the README");
   const feed = await attach((url) => url.includes(`/client/${team}/activity-inbox`));
   await feed.evaluate(script);
+  // In a tab behind another, Slack loads no more of the feed as it scrolls,
+  // and the sweep ends early with no warning: 13 of a feed's 18 rows, once.
+  await feed.front();
+  const { visible } = (await feed.evaluate(call("visible()"))) as { visible: boolean };
+  if (!visible) {
+    feed.close();
+    throw new Error("the Activity feed's tab is not shown in its window, so Slack would load only part of it — nothing was read");
+  }
   const swept = await sweep(feed);
   feed.close();
   if (!swept.html.length) throw new Error("no rows in that tab — open Slack's Activity feed in it");
-  raw = check(HtmlRows, { at: swept.at, limit, more: swept.more, html: swept.html }, "what the feed gave");
+  raw = check(HtmlRows, { at: swept.at, limit, more: swept.more, ended: swept.ended, html: swept.html }, "what the feed gave");
 }
 
 // Read in a page of our own: the markup is put back into a blank page and read
@@ -104,7 +128,7 @@ const local = new Date(raw.at);
 const date = `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, "0")}-${String(local.getDate()).padStart(2, "0")}`;
 const notifications = check(
   Notifications,
-  { date, at: raw.at, limit: raw.limit, more: raw.more, rows: read.rows },
+  { date, at: raw.at, limit: raw.limit, more: raw.more, ended: raw.ended, rows: read.rows },
   "what the rows parsed to",
 );
 await Bun.write(`${ACTIVITY}/${run}-rows.json`, JSON.stringify(notifications, null, 2) + "\n");
@@ -133,6 +157,9 @@ if (added.length) {
 const rows = read.rows;
 console.log(`${rows.length} rows -> ${ACTIVITY}/${run}-rows.json`);
 if (added.length) console.log(`  ${added.length} user groups new to ${GROUPS}: ${added.join(", ")}`);
+if (notifications.ended === false) {
+  console.log(`  ! the sweep stopped before the end of the feed — notifications may be missing; run it again`);
+}
 if (notifications.more) {
   console.log(`  ! the feed has more than ${raw.limit} rows — clear some and run again for the rest`);
 }

@@ -358,7 +358,16 @@ warnings, so the rest can be collected once the first of them are cleared.
 The feed is a virtualized list: about ten rows are drawn at a time, and a row
 scrolled past leaves the DOM. So a run scrolls it from the top, keeping each
 row's markup the first time it is drawn, until it has one row more than the
-limit or the feed stops drawing new ones. It then reads the rows from that
+limit or the feed stops drawing new ones. Slack loads the next part of the
+feed only when its bottom is reached, and can take seconds to draw it, so the
+bottom is given about six seconds before the feed counts as ended. And it loads
+nothing at all in a tab behind another: Chrome holds a background tab back, so a
+sweep there read 13 of a feed's 18 rows and warned of nothing. The sweep
+therefore brings the feed's tab to the front first, and reads nothing at all
+if the page still reports itself hidden. It also records how it ended: at the
+limit, at the feed's bottom with nothing more coming — or neither, when it gave
+up before reaching the bottom, which the run's warnings then say, so a feed read
+only in part never passes for a whole one. It then reads the rows from that
 markup in a blank page — the same reading `--from` makes, so a live run and a
 replay cannot differ. Slack draws an older stamp twice, wide and narrow, and
 hides one with its stylesheet; read back without it, the wide one is taken.

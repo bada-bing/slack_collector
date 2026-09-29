@@ -245,7 +245,7 @@ for (const row of rows) {
 const out = path.replace(/-rows\.json$/, "-notifications.json");
 const resolution = check(
   ResolvedNotifications,
-  { date: day.date, at: day.at, limit: day.limit, more: day.more, rows },
+  { date: day.date, at: day.at, limit: day.limit, more: day.more, ended: day.ended, rows },
   "the joined notifications",
 );
 await Bun.write(out, JSON.stringify(resolution, null, 2) + "\n");

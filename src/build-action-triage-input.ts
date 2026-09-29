@@ -256,6 +256,7 @@ function itemOf(rows: Resolved[]) {
 // The feed held more than the run would take, so what is on the board is not
 // all that is owed. Clearing some and running again brings in the rest.
 if (day.more) warnings.add(`the feed has more than ${day.limit} rows — cut short at the limit`);
+if (day.ended === false) warnings.add("the sweep stopped before the end of the feed — notifications may be missing");
 
 // Reminders are not collected, so they are counted rather than listed one by
 // one: what matters is that none of the feed's rows went unaccounted for.

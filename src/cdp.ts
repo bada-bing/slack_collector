@@ -5,7 +5,13 @@
 const cdp = Bun.env.SLACK_CDP;
 if (!cdp) throw new Error("SLACK_CDP is not set — see .env in the README");
 
-export type Page = { evaluate: (expression: string) => Promise<unknown>; close: () => void };
+export type Page = {
+  evaluate: (expression: string) => Promise<unknown>;
+  /** Make the tab the one shown in its window. Chrome holds back a tab in the
+   *  background, and Slack then draws no more of a list as it is scrolled. */
+  front: () => Promise<void>;
+  close: () => void;
+};
 
 /** Open a page of our own and attach to it, closing it on `close()`. For
  *  looking at something without disturbing the tab in front of you — though
@@ -54,6 +60,9 @@ export async function attach(match: (url: string) => boolean): Promise<Page> {
       const value = res.result?.result?.value;
       if (value === undefined) throw new Error("the page returned nothing");
       return typeof value === "string" ? JSON.parse(value) : value;
+    },
+    async front() {
+      await send("Page.bringToFront", {}, sessionId);
     },
     close: () => bus.close(),
   };
