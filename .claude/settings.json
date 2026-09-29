@@ -1,10 +1,18 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(claude -p \"Use the collect-notifications skill*)"
+    ]
+  },
   "hooks": {
     "PostToolUse": [
       {
         "matcher": "mcp__claude_ai_Slack__slack_(read_channel|read_thread|get_reactions)",
         "hooks": [
-          { "type": "command", "command": "cd \"$CLAUDE_PROJECT_DIR\" && bun src/forward-slack-answer.ts" }
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && bun src/forward-slack-answer.ts"
+          }
         ]
       }
     ]

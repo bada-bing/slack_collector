@@ -210,8 +210,11 @@ claude -p "Use the seed-users skill to refresh the user index." \
     mcp__claude_ai_Slack__slack_read_user_profile
 ```
 
-A collection run is the same, with `.claude/skills/collect-notifications/` and
-the browser on the workspace's **Activity feed**:
+A collection run follows `.claude/skills/collect-notifications/`, with the
+browser on the workspace's **Activity feed**. A Claude session open in this
+repository can follow the skill in place. A run can also be a session of its
+own — from a terminal, a schedule, or a session that wants a run which cannot
+write to Slack, or one it can measure apart from its own work:
 
 ```sh
 cd ~/Developer/src/slack_collector
@@ -230,7 +233,11 @@ advance. `dontAsk` refuses everything else instead of asking, and leaving the
 user's settings out keeps whatever they approve from being approved here.
 Read-only commands such as `echo` still run, since Claude Code never asks about
 those; a command that changes anything, and every Slack call but the three
-reads, is refused.
+reads, is refused. Auto mode refuses a session that starts another without
+asking, so `.claude/settings.json` allows a `claude -p` command whose prompt
+begins `Use the collect-notifications skill`. The rule cannot pin down the
+flags that follow, so what keeps the run from writing to Slack is starting it
+with these, as the skill says to.
 
 Before that, write `.env` — the workspace and the browser's debug address — and
 have that browser open the workspace's **People directory**, sorted A to Z:
