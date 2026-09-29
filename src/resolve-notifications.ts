@@ -65,6 +65,30 @@ const wants = (row: any, conversation: string): Need =>
       ? { read: "message", conversation, ts: row.ts }
       : { read: "conversation", conversation };
 
+/** A message as the Activity feed previews it, cut down to what two texts can
+ *  be compared on: the feed draws a mention by its name and a link by its
+ *  label, shows no emoji, and names a file that has no text. Only letters and
+ *  digits are kept, lower-cased, since the feed's rendering differs from the
+ *  stored text in everything else. */
+const readable = (text: string) =>
+  text
+    .replace(/<[@#!](?:subteam\^)?[A-Z0-9]+\|@?([^>]*)>/g, "$1")
+    .replace(/<!(here|channel|everyone)>/g, "$1")
+    .replace(/<([^>|]+)\|([^>]*)>/g, "$2")
+    .replace(/:[a-z0-9_+'-]+(?:::skin-tone-\d)?:/g, "")
+    .replace(/&lt;|&gt;|&amp;/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+
+/** Whether a message is the one the feed's preview shows. The preview is cut
+ *  short, so the message has to start with it. */
+const previewed = (m: Message, preview: string | undefined) => {
+  const shown = readable((preview ?? "").replace(/…$/, "")).slice(0, 60);
+  if (shown.length < 3) return false;
+  const text = readable([m.text, ...m.files.map((f) => f.name)].join(" "));
+  return text.startsWith(shown) || text.slice(0, 60) === shown.slice(0, text.length);
+};
+
 /** The clock time a message was written, as the feed would stamp it. */
 const minuteOf = (m: Message) => m.at.slice(11, 16);
 const dayOf = (m: Message) => m.at.slice(0, 10);
@@ -115,13 +139,17 @@ const rows: Resolved[] = day.rows.map((row: any): Resolved => {
   // where it was read after the feed was and nothing newer can be had.
   const current = (m: Message, target: string) => covers(m, row.stamp, day) || readSince(target);
 
-  // A thread row that names no message is about the thread's latest reply —
-  // which is why the feed stamps it with that reply's time — so the thread's
-  // own order finds it.
+  // A thread row names no message, but the feed previews the reply that put
+  // the row there, as the second of its previews: that reply is the one the
+  // card leads with, whoever wrote it and whatever came after it. Only where no
+  // stored reply matches the preview is the thread's latest taken — which is
+  // why the feed stamps the row with that reply's time.
   if (row.thread_ts) {
     const replies = messages
       .filter((m) => m.conversation === conversation && m.thread === row.thread_ts)
       .sort((a, b) => Number(a.ts) - Number(b.ts));
+    const shown = replies.filter((m) => previewed(m, row.preview?.[1])).at(-1);
+    if (shown) return carrying(row, shown);
     const latest = replies.at(-1);
     if (latest && current(latest, `${conversation}:${row.thread_ts}`)) return carrying(row, latest);
   } else {
