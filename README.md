@@ -460,6 +460,17 @@ two things have already bitten:
   in `concise` and labelled blocks by default; both are parsed, and an answer
   yielding no rows is an error rather than a silent zero, so a third shape
   announces itself instead of quietly emptying the index.
+- **An answer about messages prints more than the messages.** After a
+  message's own text, the MCP prints its trailers — `Thread:`, `Reactions:`,
+  `Files:` — and then any link preview or forward, as lines of text: a
+  preview's title after `App notification from … (url):` or `Attachment:`, a
+  picture as a bare link after `images` or after an icon's name, each button
+  by name, and a forward with an instruction for reading the original. The
+  trailers become the message's fields, its files among them; a preview keeps
+  its title and details and loses the lines that only lay it out; a forward
+  keeps who sent it, linked. In a person's message this starts only at a
+  preview's first line, so a line they wrote ending in "button" stays. An
+  app's message is all preview, so there it applies throughout.
 
 ## Requirements
 

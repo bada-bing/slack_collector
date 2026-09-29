@@ -24,6 +24,10 @@ export const Message = z.object({
   /** Empty where the message has none, so nothing needs a guard. Who reacted
    *  is a separate question, and a separate store. */
   reactions: z.array(Reaction).default([]),
+  /** The files the message carries — an image, a PDF, a snippet — named as the
+   *  answer names them. Nothing of their content is read. Empty where it has
+   *  none, and on a line logged before files were read. */
+  files: z.array(z.object({ id: z.string(), name: z.string(), type: z.string(), size: z.string() })).default([]),
   /** How many replies the thread has, which only a conversation read reports
    *  and only about the message the thread hangs off. Null everywhere else —
    *  including on a reply, which knows nothing about its siblings. */

@@ -52,16 +52,71 @@ function reactionsOf(block: string): { emoji: string; count: number }[] {
   }));
 }
 
+/** The files a read names for a message, in its trailer:
+ *  `Files: image.png (ID: F0C4ZESNEGH, image/png, 127.2 KB), Untitled (ID: …)` */
+function filesOf(block: string): { id: string; name: string; type: string; size: string }[] {
+  const line = /^Files:[ \t]*(.+)$/m.exec(block)?.[1];
+  if (!line) return [];
+  return [...line.matchAll(/(.+?) \(ID: (F[A-Z0-9]+), ([^,)]+), ([^)]+)\)(?:, |$)/g)].map((m) => ({
+    id: m[2]!,
+    name: m[1]!.trim(),
+    type: m[3]!.trim(),
+    size: m[4]!.trim(),
+  }));
+}
+
+/** Where the answer starts printing a link preview or a forward rather than
+ *  the message: from here on, lines are the preview's, not the author's. */
+const PREVIEW = /^(?:App notification from |Attachment:|Forwarded message from )/;
+
+/** An image in a preview, printed as a bare link on a line of its own. */
+const PICTURE = /^https?:\/\/\S+(?:\.(?:png|jpe?g|gif|svg|webp)|\/avatars?\/\S*|\/\d+)$/i;
+
+/** A preview as it reads, without the lines that only lay it out. The MCP
+ *  prints a link preview as lines of text: its title after a label of its own,
+ *  a picture as a bare link (after `images`, or after the icon's name, as
+ *  `Story`), each button by name, and a link it cut short without its `>`. The
+ *  title and the details are kept; the rest goes. A forward keeps who sent it,
+ *  linked, and loses the MCP's instruction for reading the original. */
+function withoutLayout(lines: string[]): string[] {
+  const kept: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const bare = line.trim();
+    if (PICTURE.test(lines[i + 1]?.trim() ?? "") && /^[\p{L} ]{1,24}$/u.test(bare)) continue; // `Story`, then its icon
+    if (PICTURE.test(bare)) continue;
+    if (/ button$/.test(bare) || bare === "Attachment:") continue;
+    const forward = /^Forwarded message from (.+?) \((https?:\/\/[^)\s]+)\)(?: — use slack_read_\w+.*)?$/.exec(bare);
+    if (forward) {
+      kept.push(`Forwarded message from <${forward[2]}|${forward[1]}>`);
+      continue;
+    }
+    const cut = /[ \t]*<https?:\/\/[^>\s|]*\.\.\.$/;
+    const tidied = line
+      .replace(/^App notification from .+? \(https?:\/\/[^)\s]+\):[ \t]*/, "")
+      .replace(/^Attachment:[ \t]*/, "")
+      .replace(cut, "");
+    // A label whose link was cut short, `Owned by <https://…`, says nothing left.
+    if (cut.test(line) && /^[\p{L} ]{0,24}$/u.test(tidied.trim())) continue;
+    kept.push(tidied);
+  }
+  return kept;
+}
+
 /** The text of a block: everything after the ts line, minus the lines the
- *  answer adds about the message rather than in it. */
-function textOf(block: string): string {
+ *  answer adds about the message rather than in it. An app's message is all
+ *  preview, so its layout goes throughout; a person's keeps every line they
+ *  wrote, and only what follows a preview's start is treated as one. */
+function textOf(block: string, app: boolean): string {
   const lines = block.split("\n");
   const start = lines.findIndex((l) => /^Message TS:/.test(l));
   // Wherever it sits, not only at the end: an attachment is printed after the
   // reactions, so a message carrying one keeps its trailer in the middle.
   const body = lines.slice(start + 1).filter((l) => !TRAILER.test(l.trim()));
-  while (body.length && !body.at(-1)!.trim()) body.pop();
-  return body.join("\n").trim();
+  const from = app ? 0 : body.findIndex((l) => PREVIEW.test(l.trim()));
+  const cleaned = from === -1 ? body : [...body.slice(0, from), ...withoutLayout(body.slice(from))];
+  while (cleaned.length && !cleaned.at(-1)!.trim()) cleaned.pop();
+  return cleaned.join("\n").trim();
 }
 
 /** A conversation read says how long a message's thread is, in a trailer the
@@ -87,8 +142,10 @@ function one(block: string, header: RegExp, conversation: string, thread: string
       email: who.email ?? null,
       external: who.external?.trim() ?? null,
     },
-    text: textOf(block),
+    // An app writes from a bot address, or a bot id, rather than a person's.
+    text: textOf(block, /@slack-bots\.com$/.test(who.email ?? "") || who.id.startsWith("B")),
     reactions: reactionsOf(block),
+    files: filesOf(block),
     replies: repliesOf(block),
     thread,
   };
@@ -174,6 +231,7 @@ export function fold(log: Message[]): { table: Messages; superseded: number } {
       thread: m.thread ?? folded[key]?.thread ?? null,
       replies: m.replies ?? folded[key]?.replies ?? null,
       reactions: m.reactions.length ? m.reactions : (folded[key]?.reactions ?? []),
+      files: m.files.length ? m.files : (folded[key]?.files ?? []),
     };
   }
   const table = Object.fromEntries(Object.entries(folded).sort(([a], [b]) => (a < b ? -1 : 1)));
