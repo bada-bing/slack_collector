@@ -97,8 +97,11 @@ if (htmlPath) {
   await feed.evaluate(script);
   // In a tab behind another, Slack loads no more of the feed as it scrolls,
   // and the sweep ends early with no warning: 13 of a feed's 18 rows, once.
-  await feed.front();
-  const { visible } = (await feed.evaluate(call("visible()"))) as { visible: boolean };
+  // Bringing the tab to the front also brings Chrome in front of whatever is
+  // being worked in, so it is done only for a tab that is not shown already.
+  const shown = () => feed.evaluate(call("visible()")) as Promise<{ visible: boolean }>;
+  if (!(await shown()).visible) await feed.front();
+  const { visible } = await shown();
   if (!visible) {
     feed.close();
     throw new Error("the Activity feed's tab is not shown in its window, so Slack would load only part of it — nothing was read");
@@ -111,7 +114,7 @@ if (htmlPath) {
 
 // Read in a page of our own: the markup is put back into a blank page and read
 // there, which is the same for a live run and a replay.
-const page = await attach.open("about:blank");
+const page = await attach.open("about:blank", { background: true });
 await page.evaluate(script);
 const put = (await page.evaluate(call(`restore(${JSON.stringify(raw.html.join("\n"))})`))) as { rows: number };
 if (put.rows !== raw.html.length) {

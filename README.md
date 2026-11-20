@@ -370,14 +370,19 @@ feed only when its bottom is reached, and can take seconds to draw it, so the
 bottom is given about six seconds before the feed counts as ended. And it loads
 nothing at all in a tab behind another: Chrome holds a background tab back, so a
 sweep there read 13 of a feed's 18 rows and warned of nothing. The sweep
-therefore brings the feed's tab to the front first, and reads nothing at all
-if the page still reports itself hidden. It also records how it ended: at the
-limit, at the feed's bottom with nothing more coming — or neither, when it gave
-up before reaching the bottom, which the run's warnings then say, so a feed read
-only in part never passes for a whole one. It then reads the rows from that
-markup in a blank page — the same reading `--from` makes, so a live run and a
-replay cannot differ. Slack draws an older stamp twice, wide and narrow, and
-hides one with its stylesheet; read back without it, the wide one is taken.
+therefore brings the feed's tab to the front when the page reports itself
+hidden, and reads nothing at all if it still does. Bringing a tab to the front
+also brings Chrome in front of whatever is being worked in, so a tab already
+shown is left alone: `bun run browser` starts Chrome behind the other
+applications, with the flags that keep a covered window drawing, and the blank
+page the rows are read in is opened behind the feed's tab. It also records how
+it ended: at the limit, at the feed's bottom with nothing more coming — or
+neither, when it gave up before reaching the bottom, which the run's warnings
+then say, so a feed read only in part never passes for a whole one. It then
+reads the rows from that markup in a blank page — the same reading `--from`
+makes, so a live run and a replay cannot differ. Slack draws an older stamp
+twice, wide and narrow, and hides one with its stylesheet; read back without it,
+the wide one is taken.
 
 The sender's picture is the one in the row's avatar slot; every other image in a
 row belongs to somebody else, an emoji or a mention inside the text. A reminder

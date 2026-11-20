@@ -15,22 +15,41 @@ export type Page = {
 
 /** Open a page of our own and attach to it, closing it on `close()`. For
  *  looking at something without disturbing the tab in front of you — though
- *  Slack's client reuses one tab, so a Slack URL will move it. */
-attach.open = async function (url: string): Promise<Page> {
-  const before = await (await fetch(`${cdp}/json`)).json();
-  const opened = await (await fetch(`${cdp}/json/new?${encodeURIComponent(url)}`, { method: "PUT" })).json();
-  const page = await attach((u) => u === opened.url || u.startsWith(url));
+ *  Slack's client reuses one tab, so a Slack URL will move it.
+ *
+ *  `background` opens the tab behind the one shown, which leaves the browser
+ *  where it is: a tab opened the plain way is shown, and showing it brings
+ *  Chrome in front of whatever is being worked in. A page behind another is
+ *  held back, so it is for a page that is only evaluated in, never scrolled. */
+attach.open = async function (url: string, { background = false } = {}): Promise<Page> {
+  const opened = background
+    ? await createBehind(url)
+    : await (await fetch(`${cdp}/json/new?${encodeURIComponent(url)}`, { method: "PUT" })).json();
+  const page = await attach((u, id) => (background ? id === opened.id : u === opened.url || u.startsWith(url)));
   const close = page.close;
   return { ...page, close: () => { close(); void fetch(`${cdp}/json/close/${opened.id}`); } };
 };
 
+/** A new tab behind the one shown. The HTTP endpoint cannot ask for that. */
+async function createBehind(url: string): Promise<{ id: string }> {
+  const browser = await (await fetch(`${cdp}/json/version`)).json();
+  const bus = new WebSocket(browser.webSocketDebuggerUrl);
+  await new Promise((ok) => (bus.onopen = ok));
+  const answer = new Promise<any>((ok) => (bus.onmessage = (m) => ok(JSON.parse(m.data as string))));
+  bus.send(JSON.stringify({ id: 1, method: "Target.createTarget", params: { url, background: true } }));
+  const { result, error } = await answer;
+  bus.close();
+  if (!result?.targetId) throw new Error(`no tab opened for ${url}: ${JSON.stringify(error)}`);
+  return { id: result.targetId };
+}
+
 /** Attach to a tab whose URL matches, and evaluate in it. `match` is checked
  *  against the URL, so the caller says which page it means rather than trusting
  *  tab order — two clients disagree about order, and it has bitten before. */
-export async function attach(match: (url: string) => boolean): Promise<Page> {
+export async function attach(match: (url: string, id: string) => boolean): Promise<Page> {
   const browser = await (await fetch(`${cdp}/json/version`)).json();
   const tabs = await (await fetch(`${cdp}/json`)).json();
-  const tab = tabs.find((t: any) => t.type === "page" && match(t.url));
+  const tab = tabs.find((t: any) => t.type === "page" && match(t.url, t.id));
   if (!tab) throw new Error(`no matching tab on ${cdp} — is the page open?`);
 
   const bus = new WebSocket(browser.webSocketDebuggerUrl);

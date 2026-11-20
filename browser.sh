@@ -26,7 +26,13 @@ if curl -s --max-time 2 "$SLACK_CDP/json/version" >/dev/null 2>&1; then
   exit 0
 fi
 
-open -na "Google Chrome" --args --remote-debugging-port="$PORT" --user-data-dir="$PROFILE" "$FEED"
+# -g starts it behind whatever is in front, and the three flags keep a window
+# nobody is looking at drawing: Chrome otherwise holds back a page in a covered
+# window, and Slack then loads no more of the feed as it is scrolled. Together
+# they let a sweep run without the browser ever coming to the front.
+open -gna "Google Chrome" --args --remote-debugging-port="$PORT" --user-data-dir="$PROFILE" \
+  --disable-backgrounding-occluded-windows --disable-renderer-backgrounding \
+  --disable-background-timer-throttling "$FEED"
 for _ in $(seq 1 15); do
   if curl -s --max-time 2 "$SLACK_CDP/json/version" >/dev/null 2>&1; then echo "up on $PORT"; exit 0; fi
   sleep 1   # a failing curl returns at once, so without this the 15 tries take no time at all
