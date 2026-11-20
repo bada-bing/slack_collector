@@ -3,10 +3,12 @@
 #
 #   bun run browser
 #
-# It listens on the port SLACK_CDP names, 9223, not 9222: the daily Chrome
+# It listens on the port SLACK_CDP names, 9225, not 9222: the daily Chrome
 # squats 127.0.0.1:9222 and listens there without serving — Chrome 136+ refuses
 # the endpoint on the default profile — so a second instance on 9222 is only
 # reachable over [::1], which is ambiguous. A dedicated port removes the question.
+# 9223 is not free either: the Chrome of topic_overview listens there, with a
+# profile that holds no login.
 #
 # The profile holds the workspace's login, and must never be deleted: a sweep
 # that clears ~/.cache takes it with it.

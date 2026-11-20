@@ -244,7 +244,7 @@ have that browser open the workspace's **People directory**, sorted A to Z:
 
 ```sh
 SLACK_TEAM=T0EXAMPLE
-SLACK_CDP=http://127.0.0.1:9223
+SLACK_CDP=http://127.0.0.1:9225
 SLACK_HOST=example.slack.com
 SLACK_ME=U0EXAMPLE
 SLACK_MY_USER_GROUPS=S0EXAMPLE,S0OTHER
@@ -490,8 +490,9 @@ two things have already bitten:
 
 ## Requirements
 
-Bun (pinned in `mise.toml`) and the collector's own Chrome on
-`127.0.0.1:9223` — 9223 because the daily browser squats 9222 and listens there
-without serving. `bun run browser` starts it, on the Activity feed, or says it
-is already up. Its profile, `~/.cache/chrome-devtools-mcp/chrome-profile`,
-holds the workspace's login and must never be deleted.
+Bun (pinned in `mise.toml`) and the collector's own Chrome on `127.0.0.1:9225` —
+9225 because the daily browser squats 9222 and listens there without serving,
+and 9223 belongs to the Chrome of topic_overview. `bun run browser` starts it,
+on the Activity feed, or says it is already up. Its profile,
+`~/.cache/chrome-devtools-mcp/chrome-profile`, holds the workspace's login and
+must never be deleted.
