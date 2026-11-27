@@ -15,6 +15,16 @@
           }
         ]
       }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/Developer/toolbox/scripts/agent_sessions/claude_hook.sh"
+          }
+        ]
+      }
     ]
   }
 }
