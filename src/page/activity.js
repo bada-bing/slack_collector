@@ -3,7 +3,7 @@
 // and its functions are called afterwards:
 //
 //   JSON.stringify(__activity.read())  -> { rows: [{…}] }
-//   JSON.stringify(__activity.html())  -> { at, tab, rows: [{ key, html }] }
+//   JSON.stringify(__activity.html())  -> { at, tab, empty, rows: [{ key, html }] }
 //   JSON.stringify(__activity.scroll()) -> { end }
 //
 // It reads why a row is in the feed and whom it names, never the message text —
@@ -148,12 +148,15 @@
      *  its key; a sweep gathers them across scrolls.
      *
      *  `tab` is the feed's tab that is selected: every tab but All shows only
-     *  part of the feed. */
+     *  part of the feed. `empty` says Slack draws the feed as "All caught up",
+     *  a list item of its own keyed `empty_state`, which is what tells a feed
+     *  with nothing on it from one that has not drawn yet. */
     html() {
       const tab = document.querySelector('[data-qa^="activity-saved-view-tab"][aria-selected="true"]');
       return {
         at: new Date().toISOString(),
         tab: tab ? tab.getAttribute("data-qa") : null,
+        empty: !!document.querySelector('[data-item-key="empty_state"]'),
         rows: [...document.querySelectorAll(ROW)].map((r) => {
           const owner = r.querySelector("[aria-owns]");
           return { key: owner ? owner.getAttribute("aria-owns") : null, html: r.outerHTML };

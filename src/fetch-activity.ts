@@ -52,10 +52,13 @@ if (!Number.isInteger(limit) || limit < 1) throw new Error(`--limit wants a whol
  *  before the feed counts as ended: about six seconds. */
 const BOTTOM = 8;
 
-async function sweep(page: Page): Promise<{ at: string; tab: string | null; html: string[]; more: boolean; ended: boolean }> {
+type Swept = { at: string; tab: string | null; empty: boolean; html: string[]; more: boolean; ended: boolean };
+
+async function sweep(page: Page): Promise<Swept> {
   const found = new Map<string, string>();
   let at = "";
   let tab: string | null = null;
+  let empty = false;
   let patience = 4;
   let bottom = 0;
   await page.evaluate(call("top()"));
@@ -64,10 +67,12 @@ async function sweep(page: Page): Promise<{ at: string; tab: string | null; html
     const drawn = (await page.evaluate(call("html()"))) as {
       at: string;
       tab: string | null;
+      empty: boolean;
       rows: { key: string | null; html: string }[];
     };
     at ||= drawn.at;
     tab = drawn.tab;
+    empty = drawn.empty;
     const before = found.size;
     for (const row of drawn.rows) {
       // A row with no key is kept under its markup, so it is reported by the
@@ -93,7 +98,7 @@ async function sweep(page: Page): Promise<{ at: string; tab: string | null; html
   await page.evaluate(call("top()"));
   const html = [...found.values()];
   const more = html.length > limit;
-  return { at, tab, html: html.slice(0, limit), more, ended: more || bottom >= BOTTOM };
+  return { at, tab, empty, html: html.slice(0, limit), more, ended: more || bottom >= BOTTOM };
 }
 
 let raw: HtmlRows;
@@ -124,7 +129,10 @@ if (htmlPath) {
     const shown = swept.tab?.replace(/^activity-saved-view-tab-/, "") ?? "unknown";
     throw new Error(`the Activity feed shows its "${shown}" tab, not All, so it holds only part of the feed — nothing was read`);
   }
-  if (!swept.html.length) throw new Error("no rows in that tab — open Slack's Activity feed in it");
+  // A feed with nothing on it is a run all the same, with no rows: it is what
+  // takes the last run's items off the board. Only Slack's "All caught up"
+  // says so — no rows without it is a feed that never drew.
+  if (!swept.html.length && !swept.empty) throw new Error("no rows in that tab — open Slack's Activity feed in it");
   raw = check(HtmlRows, { at: swept.at, limit, more: swept.more, ended: swept.ended, html: swept.html }, "what the feed gave");
 }
 
@@ -174,7 +182,8 @@ if (added.length) {
 }
 
 const rows = read.rows;
-console.log(`${rows.length} rows -> ${ACTIVITY}/${run}-rows.json`);
+const caughtUp = rows.length ? "" : " — the feed is all caught up";
+console.log(`${rows.length} rows -> ${ACTIVITY}/${run}-rows.json${caughtUp}`);
 if (added.length) console.log(`  ${added.length} user groups new to ${GROUPS}: ${added.join(", ")}`);
 if (notifications.ended === false) {
   console.log(`  ! the sweep stopped before the end of the feed — notifications may be missing; run it again`);

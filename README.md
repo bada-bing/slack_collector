@@ -389,6 +389,12 @@ All shows only part of it. A run read on another tab would pass for the whole
 feed, and the triage app takes a card off the board when its item is missing
 from the next run, so the sweep reads nothing unless All is the tab selected.
 
+A feed with nothing on it is a run all the same, with no rows and no items, so
+the board and the SOA widget show the latest collection rather than the last
+one that found something. Slack draws such a feed as "All caught up", a list
+item keyed `empty_state`, and that is what the sweep looks for: no rows without
+it is a feed that never drew, and the run fails and writes nothing.
+
 The sender's picture is the one in the row's avatar slot; every other image in a
 row belongs to somebody else, an emoji or a mention inside the text. A reminder
 has no sender — its slot draws a clock, and its label is the word "Reminder".

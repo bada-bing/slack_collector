@@ -68,7 +68,8 @@ const Sweep = z.object({
 
 /** A day's notifications: which day they are from, and the moment they were
  *  read. Which feed they came from is configured, so it is an input and not
- *  recorded here. */
+ *  recorded here. No rows at all is a feed Slack drew as "All caught up": a
+ *  live run that finds no rows and no such feed writes nothing. */
 export const Notifications = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "not a date"),
   at: z.string(),
