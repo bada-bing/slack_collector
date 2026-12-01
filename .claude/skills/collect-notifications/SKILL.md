@@ -39,6 +39,9 @@ starts it on the feed when it is not.
    them, so nothing here has to be got right first time. When the feed holds
    more rows than the limit, it says so, and so will the run's warnings: the
    rest is collected by a later run, once some of these are cleared.
+   A feed Slack shows as "All caught up" gives a run with no rows. Take it
+   through every step below all the same: the build is what puts the empty run
+   in front of the app.
 2. `bun run resolve-notifications` — finds the message each row is about.
    It prints a line per row with the message it found. A reminder row is not
    collected and gets no read, and neither does a row of a type the collector
@@ -94,7 +97,8 @@ both by its restrictions; in place, keeping to this is yours.
 
 ## What to report
 
-The counts and the gaps, never the table. How many notifications the day has,
+The counts and the gaps, never the table. An empty feed is reported as that,
+a run with no items, and not as a failure. How many notifications the day has,
 how many carry their message, how many items the run holds, and anything still
 unresolved with the reason the report gave. Then the run's warnings, as the
 build printed them: the feed cut short at the limit, the reminders skipped, the
