@@ -24,6 +24,9 @@ import { UserGroups } from "./domain/user-group.ts";
 const script = await Bun.file(new URL("./page/activity.js", import.meta.url)).text();
 const call = (fn: string) => `JSON.stringify(window.__activity.${fn})`;
 
+/** The feed's tab that shows all of it. */
+const ALL = "activity-saved-view-tab-all";
+
 /** How many rows a run takes unless told otherwise. */
 const LIMIT = 50;
 
@@ -49,16 +52,22 @@ if (!Number.isInteger(limit) || limit < 1) throw new Error(`--limit wants a whol
  *  before the feed counts as ended: about six seconds. */
 const BOTTOM = 8;
 
-async function sweep(page: Page): Promise<{ at: string; html: string[]; more: boolean; ended: boolean }> {
+async function sweep(page: Page): Promise<{ at: string; tab: string | null; html: string[]; more: boolean; ended: boolean }> {
   const found = new Map<string, string>();
   let at = "";
+  let tab: string | null = null;
   let patience = 4;
   let bottom = 0;
   await page.evaluate(call("top()"));
   await new Promise((r) => setTimeout(r, 700));
   for (let round = 0; round < 200 && patience > 0 && found.size <= limit; round++) {
-    const drawn = (await page.evaluate(call("html()"))) as { at: string; rows: { key: string | null; html: string }[] };
+    const drawn = (await page.evaluate(call("html()"))) as {
+      at: string;
+      tab: string | null;
+      rows: { key: string | null; html: string }[];
+    };
     at ||= drawn.at;
+    tab = drawn.tab;
     const before = found.size;
     for (const row of drawn.rows) {
       // A row with no key is kept under its markup, so it is reported by the
@@ -84,7 +93,7 @@ async function sweep(page: Page): Promise<{ at: string; html: string[]; more: bo
   await page.evaluate(call("top()"));
   const html = [...found.values()];
   const more = html.length > limit;
-  return { at, html: html.slice(0, limit), more, ended: more || bottom >= BOTTOM };
+  return { at, tab, html: html.slice(0, limit), more, ended: more || bottom >= BOTTOM };
 }
 
 let raw: HtmlRows;
@@ -108,6 +117,13 @@ if (htmlPath) {
   }
   const swept = await sweep(feed);
   feed.close();
+  // Every tab but All shows only part of the feed, so a run read there would
+  // pass for the whole of it, and the cards of what it left out would leave
+  // the board.
+  if (swept.tab !== ALL) {
+    const shown = swept.tab?.replace(/^activity-saved-view-tab-/, "") ?? "unknown";
+    throw new Error(`the Activity feed shows its "${shown}" tab, not All, so it holds only part of the feed — nothing was read`);
+  }
   if (!swept.html.length) throw new Error("no rows in that tab — open Slack's Activity feed in it");
   raw = check(HtmlRows, { at: swept.at, limit, more: swept.more, ended: swept.ended, html: swept.html }, "what the feed gave");
 }

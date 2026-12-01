@@ -384,6 +384,11 @@ makes, so a live run and a replay cannot differ. Slack draws an older stamp
 twice, wide and narrow, and hides one with its stylesheet; read back without it,
 the wide one is taken.
 
+The feed has tabs — All, DMs, Mentions, Threads, Unreads — and every one but
+All shows only part of it. A run read on another tab would pass for the whole
+feed, and the triage app takes a card off the board when its item is missing
+from the next run, so the sweep reads nothing unless All is the tab selected.
+
 The sender's picture is the one in the row's avatar slot; every other image in a
 row belongs to somebody else, an emoji or a mention inside the text. A reminder
 has no sender — its slot draws a clock, and its label is the word "Reminder".

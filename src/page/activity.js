@@ -3,7 +3,7 @@
 // and its functions are called afterwards:
 //
 //   JSON.stringify(__activity.read())  -> { rows: [{…}] }
-//   JSON.stringify(__activity.html())  -> { at, rows: [{ key, html }] }
+//   JSON.stringify(__activity.html())  -> { at, tab, rows: [{ key, html }] }
 //   JSON.stringify(__activity.scroll()) -> { end }
 //
 // It reads why a row is in the feed and whom it names, never the message text —
@@ -145,10 +145,15 @@
 
     /** Every row's markup, which is what a reading is made from. The feed is a
      *  virtualized list, so this is only the rows drawn right now, each with
-     *  its key; a sweep gathers them across scrolls. */
+     *  its key; a sweep gathers them across scrolls.
+     *
+     *  `tab` is the feed's tab that is selected: every tab but All shows only
+     *  part of the feed. */
     html() {
+      const tab = document.querySelector('[data-qa^="activity-saved-view-tab"][aria-selected="true"]');
       return {
         at: new Date().toISOString(),
+        tab: tab ? tab.getAttribute("data-qa") : null,
         rows: [...document.querySelectorAll(ROW)].map((r) => {
           const owner = r.querySelector("[aria-owns]");
           return { key: owner ? owner.getAttribute("aria-owns") : null, html: r.outerHTML };
